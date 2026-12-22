@@ -1,5 +1,7 @@
 # 桶形机器人 · 双传感器恐怖游戏原型（3D）
 
+> GitHub: https://github.com/kerwinh-coder/barrel-robot
+
 第一人称 3D 恐怖游戏玩法原型。你是一台桶形机器人：两条管道各拖着一辆小车——**左车热成像，右车夜视仪**，背后还有一台摄像头。在漆黑的仓库里找电池、维持电量、逃离工厂。
 
 - 纯静态网页：`index.html` + `game.js` + 本地 `vendor/three.min.js`（Three.js r128），无构建步骤、无网络依赖。
