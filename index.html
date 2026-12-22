@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桶形机器人 3D · 双传感器恐怖原型</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #01020a; overflow: hidden; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif; color: #dfe6f2; }
+  #gl, #hud { position: fixed; left: 0; top: 0; display: block; }
+  #gl { z-index: 0; }
+  #vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.62) 100%); }
+  #hud { z-index: 2; pointer-events: none; }
+  #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, rgba(8,12,22,0.80), rgba(1,2,6,0.96)); backdrop-filter: blur(3px); z-index: 10; padding: 24px; box-sizing: border-box; }
+  #overlay.show { display: flex; }
+  .panel { width: min(660px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(180deg, rgba(14,18,28,0.96), rgba(7,9,15,0.97)); border: 1px solid rgba(255,154,77,0.35); border-radius: 16px; padding: 28px 30px 24px; box-shadow: 0 0 80px rgba(255,120,40,0.08), 0 30px 80px rgba(0,0,0,0.6); }
+  .eyebrow { font-size: 12px; letter-spacing: 2px; color: #ff9a4d; font-family: Consolas, monospace; margin-bottom: 10px; }
+  h1 { font-size: 32px; margin: 0 0 12px; letter-spacing: 4px; color: #f4f7fc; }
+  p { line-height: 1.75; color: #b9c2d2; margin: 0 0 16px; font-size: 14px; }
+  p b { color: #ffb072; }
+  .keys { display: grid; gap: 8px; margin: 0 0 16px; font-size: 13px; color: #c7d0df; }
+  .keys > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .keys span { color: #8f9bb0; margin-right: 10px; }
+  kbd { display: inline-block; min-width: 18px; padding: 2px 7px; border-radius: 6px; background: #1a1f2b; border: 1px solid #333c4e; border-bottom-width: 2px; color: #e8eef7; font-family: Consolas, monospace; font-size: 12px; text-align: center; }
+  .goal { font-size: 13px; color: #ffb072; background: rgba(255,154,77,0.08); border: 1px solid rgba(255,154,77,0.22); border-radius: 10px; padding: 10px 12px; line-height: 1.6; margin-bottom: 18px; }
+  button { appearance: none; width: 100%; padding: 13px 16px; border-radius: 10px; border: 1px solid rgba(255,154,77,0.6); background: linear-gradient(180deg, #ff9a4d, #d96a22); color: #1a0d04; font-weight: 700; font-size: 16px; letter-spacing: 4px; cursor: pointer; font-family: inherit; }
+  button:hover { filter: brightness(1.08); }
+  .tips { margin-top: 12px; font-size: 12px; color: #6f7b90; text-align: center; line-height: 1.6; }
+  .dim { color: #7a869b; font-size: 13px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="vignette"></div>
+<div id="overlay" class="show">
+  <div class="panel">
+    <div class="eyebrow" id="ovEyebrow">DUAL-SENSOR HORROR · 3D 玩法原型</div>
+    <h1 id="ovTitle">桶形机器人</h1>
+    <p id="ovText"></p>
+    <div class="keys" id="ovKeys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>D</kbd><span>左车前进 / 往左拉 / 往右拉（像拉雪橇的狗，只在前方扇形里）</span><kbd>S</kbd><span>倒车</span></div>
+      <div><kbd>鼠标</kbd><span>指到地面上的某处 → 右车（夜视仪车）开过去并停下（地面会亮起绿色圆环）</span></div>
+      <div><kbd>Q</kbd><span>热成像</span><kbd>E</kbd><span>夜视仪</span></div>
+      <div><kbd>鼠标左键</kbd><span>夜视车强光</span><kbd>空格</kbd><span>按住：回头看（镜头转向背后的摄像头）</span></div>
+      <div><kbd>Esc</kbd><span>暂停</span></div>
+    </div>
+    <div class="goal" id="ovGoal">用 WASD 拖着桶身走。找 3 块电池 → 出口闸门解锁 → 走到北墙的 EXIT。电量归零会结束。</div>
+    <button id="startBtn">进入仓库</button>
+    <div class="tips" id="ovTips"></div>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
