@@ -45,9 +45,9 @@
 
 打开 [`movement-lab.html`](movement-lab.html) 可独立测试双车牵引模型，不会修改正式仓库关卡。左车使用 WASD，右车默认点击地面给出目标点，也可切换方向模式；画面显示管道张力、车速、主体速度与角速度。模型位于 `src/movement/physics-model.js`，不依赖 Three.js 或 DOM。
 
-## 协调牵引实验场（v8.1）
+## 协调牵引实验场（v8.2）
 
-打开 [`movement-lab-v8.html`](movement-lab-v8.html) 查看主体控制器与双车驱动的独立实验。左车 WASD，右车鼠标指向地面目标；主体由双车共同驱动并限制侧滑，不再作为自由滑动物体。该版本不含正式场景碰撞，且不替换 v7 正式关卡。模型与自动测试分别位于 `src/movement/coordinated-tow-v8.js` 和 `tests/movement/coordinated-tow-v8.test.cjs`。
+打开 [`movement-lab-v8.html`](movement-lab-v8.html) 查看主体控制器与双车驱动的独立实验。左车 W/A/D 控制前进与转向（S 不倒车），右车鼠标指向地面目标；主体只由双车驱动前进，鼠标指向主体后方时会被限制在前方转向范围内。该版本不含正式场景碰撞，且不替换 v7 正式关卡。模型与自动测试分别位于 `src/movement/coordinated-tow-v8.js` 和 `tests/movement/coordinated-tow-v8.test.cjs`。
 
 ## 研发文档
 
