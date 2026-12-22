@@ -2,10 +2,10 @@
   "schema_version": 1,
   "updated_at": "2026-12-22",
   "current": {
-    "title": "GitHub Pages 首次部署验证",
-    "detail": "仓库 Pages 已由用户启用；正在重新运行部署工作流，验证控制台公网可访问性与原游戏入口兼容性。"
+    "title": "研发进度控制台已上线",
+    "detail": "GitHub Pages 部署工作流成功；发布文件检查与 Artifact 上传均通过，部署步骤成功。控制台公开地址已加入 README。"
   },
-  "next": "部署验证通过后，恢复并确认 v7 游戏行为基线；随后单独修复牵引实验模型的位置积分问题。",
+  "next": "恢复并确认 v7 游戏行为基线；随后单独修复牵引实验模型的位置积分问题。",
   "phases": [
     {
       "title": "项目边界与重构路线",
@@ -21,9 +21,9 @@
     },
     {
       "title": "研发进度控制台",
-      "detail": "独立页面、实时读取提交 / PR / Actions、阶段进度记录和自动刷新均已接入；正在验证首次 Pages 发布。",
-      "status": "active",
-      "label": "部署验证中"
+      "detail": "独立页面、实时读取提交 / PR / Actions、阶段进度记录和自动刷新已部署；GitHub Pages 发布工作流验证成功。",
+      "status": "done",
+      "label": "已上线"
     },
     {
       "title": "恢复并确认 v7 行为基线",
