@@ -1,16 +1,57 @@
-name: Formal game validation
+name: Formal game validation and preview
 on:
   push:
     branches: [feature/formal-game-visual-polish]
   pull_request:
     branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: barrel-robot-pages
+  cancel-in-progress: true
 jobs:
-  syntax:
+  validate-and-deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: barrel-robot-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout visual preview
+        uses: actions/checkout@v4
+        with:
+          ref: feature/formal-game-visual-polish
+          path: preview
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Check formal game JavaScript syntax
-        run: node --check game.js
+        run: node --check preview/game.js
+      - name: Checkout current published baseline
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/prototype-foundation
+          path: baseline
+      - name: Prepare site
+        run: |
+          set -eux
+          mkdir -p site/dashboard site/preview
+          cp baseline/index.html baseline/game.js baseline/README.md site/
+          cp -R baseline/docs baseline/legacy-2d baseline/src baseline/vendor site/
+          cp -R baseline/dashboard/. site/dashboard/
+          cp preview/index.html preview/game.js site/preview/
+          cp -R preview/vendor site/preview/
+          touch site/.nojekyll
+          test -s site/index.html
+          test -s site/dashboard/index.html
+          test -s site/preview/index.html
+          test -s site/preview/game.js
+          test -s site/preview/vendor/three.min.js
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
