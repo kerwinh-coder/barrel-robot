@@ -12,13 +12,21 @@ function step(s,input,dt){
  dt=clamp(Number(dt)||0,0,1/60);if(!dt)return s;
  const b=s.body,forward={x:-Math.sin(b.yaw),z:-Math.cos(b.yaw)},right={x:Math.cos(b.yaw),z:-Math.sin(b.yaw)};
  const left=input&&input.left||{},mouse=input&&input.mouse;
- const leftWorld={x:(Number(left.x)||0)*right.x+(Number(left.z)||0)*forward.x,z:(Number(left.x)||0)*right.z+(Number(left.z)||0)*forward.z};
- const leftMag=Math.min(1,len(leftWorld.x,leftWorld.z));
+ // S is deliberately not a reverse gear. Only the forward component of WASD
+ // is accepted; A/D remain steering inputs.
+ const leftX=Number(left.x)||0,leftZ=Math.min(0,Number(left.z)||0);
+ const leftWorld={x:leftX*right.x+leftZ*forward.x,z:leftX*right.z+leftZ*forward.z};
  let cmds=[{x:leftWorld.x*CFG.cartSpeed,z:leftWorld.z*CFG.cartSpeed}, {x:0,z:0}];
  if(mouse&&Number.isFinite(mouse.x)&&Number.isFinite(mouse.z)){
-  const dx=mouse.x-s.carts[1].x,dz=mouse.z-s.carts[1].z,d=len(dx,dz),n=norm(dx,dz);
+  const dx=mouse.x-s.carts[1].x,dz=mouse.z-s.carts[1].z,d=len(dx,dz);
+  // Forward-only drive: a target behind the carrier is clamped to the forward
+  // steering cone; the right cart never receives a reverse command.
+  const raw=norm(dx,dz),forwardDot=raw.x*forward.x+raw.z*forward.z;
+  const sideDot=raw.x*right.x+raw.z*right.z;
+  const angle=clamp(Math.atan2(sideDot,forwardDot),-CFG.cartCone,CFG.cartCone);
+  const drive={x:forward.x*Math.cos(angle)+right.x*Math.sin(angle),z:forward.z*Math.cos(angle)+right.z*Math.sin(angle)};
   const power=clamp((d-CFG.mouseDeadZone)/0.65,0,1);
-  cmds[1]={x:n.x*CFG.cartSpeed*power,z:n.z*CFG.cartSpeed*power};
+  cmds[1]={x:drive.x*CFG.cartSpeed*power,z:drive.z*CFG.cartSpeed*power};
  }
  // Cart units turn and accelerate toward their own command; positions are real state.
  for(let i=0;i<2;i++){
