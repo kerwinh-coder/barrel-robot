@@ -2,12 +2,6 @@ name: Deploy formal game visual preview
 on:
   push:
     branches: [feature/formal-game-visual-polish]
-    paths:
-      - 'index.html'
-      - 'game.js'
-      - 'vendor/**'
-      - '.github/workflows/deploy-formal-preview.yml'
-      - 'docs/**'
 permissions:
   contents: read
 concurrency:
