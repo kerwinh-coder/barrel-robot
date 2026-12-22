@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双车牵引实验场 · Barrel Robot</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1018;color:#e6edf7;font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+#stage{display:block;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;left:16px;top:16px;width:min(350px,calc(100vw - 32px));padding:14px 16px;background:#111a27eF;border:1px solid #35465c;border-radius:10px;box-shadow:0 8px 30px #0008;pointer-events:none}
+h1{font-size:17px;margin:0 0 8px;color:#fff}p{margin:5px 0;color:#aebed1;font-size:12px}.row{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #29384a;padding:4px 0;font-variant-numeric:tabular-nums}.v{color:#e8c58b}
+#controls{position:fixed;right:16px;top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:45vw}
+button{background:#1b2a3c;color:#e8eef7;border:1px solid #53677e;border-radius:7px;padding:8px 11px;cursor:pointer}button:hover{background:#2b4059}
+#hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111a27dd;border:1px solid #35465c;border-radius:8px;padding:8px 13px;color:#b8c8dc;white-space:nowrap;font-size:12px}
+</style></head><body>
+<canvas id="stage"></canvas>
+<div id="panel"><h1>双车牵引实验场 / v0.1</h1>
+<p>左车：WASD 驾驶。右车：鼠标点击目标点；切换“方向模式”后，鼠标位置只提供方向。</p>
+<p>蓝色管道＝松弛；变橙＝产生张力。桶身只响应两条管道的合力与力矩。</p>
+<div class="row"><span>主体速度</span><span class="v" id="bodySpeed">0.00 m/s</span></div>
+<div class="row"><span>主体角速度</span><span class="v" id="bodyOmega">0.00 rad/s</span></div>
+<div class="row"><span>左车 / 管道张力</span><span class="v" id="leftStats">0.00 / 0.00</span></div>
+<div class="row"><span>右车 / 管道张力</span><span class="v" id="rightStats">0.00 / 0.00</span></div>
+<div class="row"><span>主体朝向</span><span class="v" id="yaw">0°</span></div>
+</div>
+<div id="controls"><button id="mode">右车：目标点模式</button><button id="pause">暂停</button><button id="reset">重置</button></div>
+<div id="hint">WASD 控制左车 · 点击地面控制右车 · R 重置 · Space 暂停</div>
+<script src="src/movement/physics-model.js"></script>
+<script>
+(() => {
+'use strict';
+const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
+const Physics=window.BarrelRobotPhysics;
+let state=Physics.createState(),paused=false,rightMode='target',target={x:3,z:-4},keys=new Set(),last=performance.now();
+let scale=42,origin={x:0,y:0};
+const $=id=>document.getElementById(id);
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);scale=Math.min(innerWidth/18,innerHeight/13,58);origin={x:innerWidth/2,y:innerHeight/2};}
+addEventListener('resize',resize);resize();
+function worldToScreen(x,z){return{x:origin.x+x*scale,y:origin.y+z*scale};}
+function screenToWorld(x,y){return{x:(x-origin.x)/scale,z:(y-origin.y)/scale};}
+function leftInput(){let x=(keys.has('d')?1:0)-(keys.has('a')?1:0),z=(keys.has('s')?1:0)-(keys.has('w')?1:0),n=Math.hypot(x,z)||1;return{x:x/n,z:z/n};}
+function rightInput(){const c=state.carts[1],dx=target.x-c.x,dz=target.z-c.z,d=Math.hypot(dx,dz)||1;if(rightMode==='direction')return{x:dx/d,z:dz/d};const amount=Math.min(1,d/1.6);return{x:dx/d*amount,z:dz/d*amount};}
+function drawLine(a,b,color,width=3){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
+function drawCart(c,color,label){const p=worldToScreen(c.x,c.z);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(c.yaw);ctx.fillStyle=color;ctx.strokeStyle='#eaf2ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-10,-15,20,30,5);ctx.fill();ctx.stroke();ctx.fillStyle='#08111c';ctx.fillRect(-5,-12,10,5);ctx.restore();ctx.fillStyle='#dce8f7';ctx.font='12px system-ui';ctx.fillText(label,p.x+13,p.y-12);}
+function render(){
+ctx.clearRect(0,0,innerWidth,innerHeight);
+ctx.fillStyle='#0b1018';ctx.fillRect(0,0,innerWidth,innerHeight);
+ctx.strokeStyle='#1b2a3a';ctx.lineWidth=1;
+for(let x=origin.x%scale;x<innerWidth;x+=scale){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,innerHeight);ctx.stroke();}
+for(let y=origin.y%scale;y<innerHeight;y+=scale){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(innerWidth,y);ctx.stroke();}
+const b=state.body, bp=worldToScreen(b.x,b.z),anchors=[-0.52,0.52].map(s=>worldToScreen(b.x+Math.cos(b.yaw)*s,b.z-Math.sin(b.yaw)*s));
+state.carts.forEach((c,i)=>{const p=worldToScreen(c.x,c.z),a=anchors[i],t=c.tension;drawLine(a,p,t>0.5?'#ff9b55':'#4c91d4',3);if(t>0.5){ctx.fillStyle='#ffb477';ctx.font='11px system-ui';ctx.fillText(t.toFixed(1)+' N',(a.x+p.x)/2+5,(a.y+p.y)/2-5);}});
+ctx.save();ctx.translate(bp.x,bp.y);ctx.rotate(b.yaw);ctx.fillStyle='#aeb9c9';ctx.strokeStyle='#f4f7fc';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-23,-29,46,58,13);ctx.fill();ctx.stroke();ctx.fillStyle='#4b596b';ctx.fillRect(-17,-7,34,14);ctx.restore();
+ctx.strokeStyle='#f4ca72';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bp.x,bp.y);ctx.lineTo(bp.x-Math.sin(b.yaw)*55,bp.y-Math.cos(b.yaw)*55);ctx.stroke();
+drawCart(state.carts[0],'#d77d55','左车 · 热成像');drawCart(state.carts[1],'#6fc6a0','右车 · 夜视');
+const tp=worldToScreen(target.x,target.z);ctx.strokeStyle='#8be0b1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(tp.x,tp.y,9,0,Math.PI*2);ctx.moveTo(tp.x-14,tp.y);ctx.lineTo(tp.x+14,tp.y);ctx.moveTo(tp.x,tp.y-14);ctx.lineTo(tp.x,tp.y+14);ctx.stroke();
+$('bodySpeed').textContent=Math.hypot(b.vx,b.vz).toFixed(2)+' m/s';$('bodyOmega').textContent=b.omega.toFixed(2)+' rad/s';
+$('leftStats').textContent=Math.hypot(state.carts[0].vx,state.carts[0].vz).toFixed(2)+' / '+state.carts[0].tension.toFixed(1)+' N';
+$('rightStats').textContent=Math.hypot(state.carts[1].vx,state.carts[1].vz).toFixed(2)+' / '+state.carts[1].tension.toFixed(1)+' N';
+$('yaw').textContent=(b.yaw*180/Math.PI).toFixed(1)+'°';
+}
+function frame(now){const elapsed=Math.min((now-last)/1000,0.05);last=now;if(!paused){let remaining=elapsed;while(remaining>0){const dt=Math.min(remaining,1/120);Physics.step(state,{left:leftInput(),right:rightInput()},dt);remaining-=dt;}}render();requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+canvas.addEventListener('pointerdown',e=>{const rect=canvas.getBoundingClientRect();target=screenToWorld(e.clientX-rect.left,e.clientY-rect.top);});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d',' '].includes(k))e.preventDefault();keys.add(k);if(k==='r')reset();if(k===' '){paused=!paused;$('pause').textContent=paused?'继续':'暂停';}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+function reset(){state=Physics.createState();target={x:3,z:-4};}
+$('reset').onclick=reset;$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'继续':'暂停';};
+$('mode').onclick=()=>{rightMode=rightMode==='target'?'direction':'target';$('mode').textContent=rightMode==='target'?'右车：目标点模式':'右车：方向模式';};
+})();
+</script></body></html>
