@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, refactor/prototype-foundation, feature/coordinated-tow-v8]
   pull_request:
-    branches: [main]
+    branches: [main, refactor/prototype-foundation]
 jobs:
   movement-tests:
     runs-on: ubuntu-latest
