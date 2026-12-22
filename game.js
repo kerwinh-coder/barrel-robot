@@ -997,6 +997,8 @@
       G.nightOn = !G.nightOn;
       beep(G.nightOn ? 980 : 420, 0.07, 'square', 0.025);
     }
+    // F：闪光（不用开传感器）
+    if (c === 'KeyF') tryFlash();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
@@ -1007,9 +1009,7 @@
     mouse.y = e.clientY;
     if (G.mode === 'playing') mouse.moved = true;
   });
-  window.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && G.mode === 'playing') tryFlash();
-  });
+  // 鼠标左右键暂时不绑定任何功能（留给后续新功能）
 
   // ============================================================
   //  重置 / 流程
@@ -1117,7 +1117,7 @@
     showOverlay('win');
   }
 
-  // 闪光：不需要开热成像 / 夜视，随时可以按（左键）。和所有设备共用同一个电量池。
+  // 闪光：不需要开热成像 / 夜视，随时可以按（F）。和所有设备共用同一个电量池。
   function tryFlash() {
     if (G.mode !== 'playing' || G.flashCd > 0 || G.flashT > 0.4) return;
     G.flashT = FLASH_TIME;
@@ -1718,7 +1718,7 @@
     hctx.font = '10px Consolas, "Microsoft YaHei", monospace';
     hctx.textAlign = 'left';
     hctx.fillStyle = flashReady ? 'rgba(141,255,190,0.75)' : 'rgba(140,150,165,0.6)';
-    hctx.fillText('左键 闪光', rrct.x + 10, hy + 16);
+    hctx.fillText('F 闪光', rrct.x + 10, hy + 16);
 
     // ---- 准星 ----
     const cx = W / 2, cy = H / 2;
@@ -1753,7 +1753,7 @@
           const a = 0.5 + 0.45 * Math.sin(t * 7);
           hctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
           hctx.fillStyle = 'rgba(255,190,120,' + a + ')';
-          hctx.fillText('前面有东西扑过来 —— 左键闪光', W / 2, H - 118);
+          hctx.fillText('前面有东西扑过来 —— 按 F 闪光', W / 2, H - 118);
           break;
         }
       }
@@ -1787,7 +1787,7 @@
     hctx.font = '11px Consolas, "Microsoft YaHei", monospace';
     hctx.textAlign = 'center';
     hctx.fillStyle = 'rgba(160,172,190,0.55)';
-    hctx.fillText('W 左车前进 · A/D 往左/右拉 · S 倒车 · 鼠标指地面 右车 · Q 热成像 · E 夜视 · 左键 闪光 · 空格 回头 · Esc 暂停', W / 2, H - 22);
+    hctx.fillText('W 左车前进 · A/D 往左/右拉 · S 倒车 · 鼠标指地面 右车 · Q 热成像 · E 夜视 · F 闪光 · 空格 回头 · Esc 暂停', W / 2, H - 22);
     hctx.textAlign = 'left';
 
     // 低电 / 聆听者逼近 红色暗角
@@ -1861,10 +1861,10 @@
     if (kind === 'title') {
       ovEyebrow.textContent = 'DUAL-SENSOR HORROR · 3D 玩法原型';
       ovTitle.textContent = '桶形机器人';
-      ovText.innerHTML = '你是一台桶形机器人，两辆小车像拉雪橇的狗一样拴在桶身正前方：左边的小车装<b>热成像</b>，右边的小车装<b>夜视仪</b>，背后还有一台摄像头。<br>两辆车永远只在桶身正前方约 ±30° 的扇形里跑（不会跑出视野，也不会把镜头拽着转圈）。<b>W</b> 左车前进、<b>A / D</b> 左车往左 / 右拉，<b>鼠标指向地面</b> 右车就开过去，<b>S</b> 倒车；桶身被两车的中点拖着走，并朝它们的方向转。<b>左键</b>闪光（不用开传感器，从右车前方照出去，和所有设备共用同一个电量池）；想看身后按住空格<b>回头看</b>。';
+      ovText.innerHTML = '你是一台桶形机器人，两辆小车像拉雪橇的狗一样拴在桶身正前方：左边的小车装<b>热成像</b>，右边的小车装<b>夜视仪</b>，背后还有一台摄像头。<br>两辆车永远只在桶身正前方约 ±30° 的扇形里跑（不会跑出视野，也不会把镜头拽着转圈）。<b>W</b> 左车前进、<b>A / D</b> 左车往左 / 右拉，<b>鼠标指向地面</b> 右车就开过去，<b>S</b> 倒车；桶身被两车的中点拖着走，并朝它们的方向转。<b>F</b> 闪光（不用开传感器，从右车前方照出去，和所有设备共用同一个电量池）；想看身后按住空格<b>回头看</b>。';
       ovKeys.style.display = '';
       ovGoal.style.display = '';
-      ovTips.textContent = '每局地图随机生成（起点在一个角，出口在对面墙上，10 块电池分散在各区）。聆听者：从背后沿你的足迹跟来，空格回头（12m 内）退走 7 秒。趋光者：从前面沿走廊爬来，把右车对着它按左键闪光（8m、正前方 ±34°）逼退；闪光是短暂的，冷却 2.2 秒，和所有设备共用同一个电量池。';
+      ovTips.textContent = '每局地图随机生成（起点在一个角，出口在对面墙上，10 块电池分散在各区）。聆听者：从背后沿你的足迹跟来，空格回头（12m 内）退走 7 秒。趋光者：从前面沿走廊爬来，把右车对着它按 F 闪光（8m、正前方 ±34°）逼退；闪光是短暂的，冷却 2.2 秒，和所有设备共用同一个电量池。';
       startBtn.textContent = '进入仓库';
     } else if (kind === 'paused') {
       ovEyebrow.textContent = 'PAUSED';
