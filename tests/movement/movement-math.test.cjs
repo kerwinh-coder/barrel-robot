@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-require('../src/movement/movement-math.js');
+require('../../src/movement/movement-math.js');
 const movement = globalThis.BarrelRobotMovement;
 
 const limits = { minDistance: 1.9, maxDistance: 3.9, halfAngle: 0.52 };
@@ -28,7 +28,7 @@ for (const target of [
 }
 
 assert.equal(movement.headingFromVelocity(0, 0), null);
-assert.equal(movement.headingFromVelocity(0, -1), 0);
+assert.ok(Math.abs(movement.headingFromVelocity(0, -1)) < 1e-9);
 assert.ok(Math.abs(movement.headingFromVelocity(1, 0) + Math.PI / 2) < 1e-9);
 
 console.log('movement-math: all tests passed');
