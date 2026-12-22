@@ -25,4 +25,16 @@ function run(s,input,seconds){for(let t=0;t<seconds;t+=1/120)P.step(s,input,1/12
  const s=P.createState();run(s,{left:{x:1,z:0},mouse:{x:-2,z:-2}},1.8);
  assert.ok([s.body.x,s.body.z,s.body.yaw,s.body.vx,s.body.vz,...s.carts.flatMap(c=>[c.x,c.z,c.vx,c.vz])].every(Number.isFinite),'conflicting controls remain stable');
 }
-console.log('coordinated-tow-v8.1: all tests passed');
+{
+ const s=P.createState();run(s,{left:{x:0,z:1},mouse:null},1.5);
+ const f={x:-Math.sin(s.body.yaw),z:-Math.cos(s.body.yaw)};
+ assert.ok(s.body.vx*f.x+s.body.vz*f.z>=-0.001,'S does not reverse the carrier');
+ assert.ok(Math.hypot(s.body.x,s.body.z)<0.02,'S alone does not move the carrier backward');
+}
+{
+ const s=P.createState();run(s,{left:{x:0,z:0},mouse:{x:0,z:5}},2);
+ const f={x:-Math.sin(s.body.yaw),z:-Math.cos(s.body.yaw)};
+ for(const c of s.carts) assert.ok(c.vx*f.x+c.vz*f.z>=-0.08,'rear mouse target never commands reverse cart travel');
+ assert.ok(s.body.vx*f.x+s.body.vz*f.z>=-0.001,'carrier remains forward-only');
+}
+console.log('coordinated-tow-v8.2: all tests passed');
