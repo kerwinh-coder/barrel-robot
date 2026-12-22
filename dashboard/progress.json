@@ -2,10 +2,10 @@
   "schema_version": 1,
   "updated_at": "2026-12-22",
   "current": {
-    "title": "研发进度控制台已上线",
-    "detail": "GitHub Pages 部署工作流成功；发布文件检查与 Artifact 上传均通过，部署步骤成功。控制台公开地址已加入 README。"
+    "title": "协调牵引 v8 首轮模型已建立",
+    "detail": "独立分支已加入双车位置积分、单向柔性牵引、双车软耦合、实验页面和 Node 自动测试；正在进行 CI 与 Pages 部署验证。v7 正式关卡保持不变。"
   },
-  "next": "恢复并确认 v7 游戏行为基线；随后单独修复牵引实验模型的位置积分问题。",
+  "next": "验证自动测试与 Pages 发布；观察同向牵引、单侧牵引和反向冲突，再迭代方向约束、操纵模型与镜头限幅。",
   "phases": [
     {
       "title": "项目边界与重构路线",
@@ -15,33 +15,33 @@
     },
     {
       "title": "纯数学模块与自动化测试",
-      "detail": "拆出 movement-math / physics-model，加入 Node 测试和 GitHub Actions；最近一次测试已通过。",
+      "detail": "既有 movement-math / physics-model 模块与测试保留。",
       "status": "done",
-      "label": "自动化通过"
+      "label": "已完成"
     },
     {
       "title": "研发进度控制台",
-      "detail": "独立页面、实时读取提交 / PR / Actions、阶段进度记录和自动刷新已部署；GitHub Pages 发布工作流验证成功。",
+      "detail": "GitHub Pages 控制台已部署，读取提交、PR、Actions 和阶段记录。",
       "status": "done",
       "label": "已上线"
     },
     {
-      "title": "恢复并确认 v7 行为基线",
-      "detail": "以原 Three.js 场景、双车、实体管道、鼠标地面目标和雪橇式主体跟随作为比较基准。",
-      "status": "",
-      "label": "待开始"
+      "title": "协调牵引 v8 首轮模型",
+      "detail": "双车位置积分、单向柔性管道、双车软耦合、独立实验页面与自动测试。",
+      "status": "active",
+      "label": "首轮实现"
     },
     {
-      "title": "修复并隔离牵引物理实验",
-      "detail": "先修复车辆位置积分、反作用力与边界约束，再独立比较，不直接替换正式移动系统。",
+      "title": "动力学与操纵迭代",
+      "detail": "根据 CI、实验观察和玩家反馈调整转向意图、约束范围、载体响应与镜头稳定性。",
       "status": "",
-      "label": "待开始"
+      "label": "待验证"
     },
     {
-      "title": "渐进式代码拆分与体验验收",
-      "detail": "每个模块改动都保持可运行、可回退；自动测试与实际玩家体验分开验收。",
+      "title": "接入正式场景",
+      "detail": "只有独立实验达到验收标准后，才考虑接入 Three.js 仓库并做完整回归。",
       "status": "",
-      "label": "待开始"
+      "label": "后续阶段"
     }
   ]
 }
