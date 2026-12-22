@@ -54,7 +54,15 @@
   const LISTENER_FLEE_SPEED = 2.6;
   const LISTENER_SCARE_DIST = 12; // 回头时它在这个距离内才会被吓退
   const LISTENER_KILL_DIST = 1.05;
-  // 注：另外两只怪物（爬影 / 巨物）已移除，正在按同一套设计思想重新设计
+  // 趋光者（从前面扑来的怪）：被右车的闪光正面照到就退走
+  const SEEKER_SPEED = 0.75;        // 追人速度（慢于雪橇，但会堵住走廊）
+  const SEEKER_CHASE_RANGE = 15;    // 进入这个距离开始追
+  const SEEKER_KILL_DIST = 1.2;
+  const SEEKER_FLEE_T = 4.0;        // 被闪光逼退的时间
+  const SEEKER_FLEE_SPEED = 2.2;
+  const SEEKER_SLEEP_T = 9.0;       // 退走后龟缩的时间
+  const FLASH_RANGE = 8.0;          // 闪光有效距离（以右车为顶点）
+  const FLASH_HALF_ANGLE = 0.6;     // 闪光半角（约 34°）
 
   // ============================================================
   //  地图：每局随机生成（44m × 32m 仓库）
@@ -189,7 +197,22 @@
       if (placed) batteries.push(placed);
     }
 
-    return { shelves, crates, lamps, batteries, start, exit };
+    // --- 趋光者的出生点：远离起点 / 出口 / 吊灯的暗处，共 2 只 ---
+    const seekers = [];
+    for (let i = 0; i < 2; i++) {
+      for (let t = 0; t < 120; t++) {
+        const p = openSpot(1.6);
+        if (!p) break;
+        if (Math.hypot(p.x - start.x, p.z - start.z) < 15) continue;
+        if (Math.hypot(p.x - exit.x, p.z - exit.z) < 6) continue;
+        if (lamps.some(l => !l.hidden && Math.hypot(l.x - p.x, l.z - p.z) < 4.5)) continue;
+        if (seekers.some(s => Math.hypot(s.x - p.x, s.z - p.z) < 9)) continue;
+        seekers.push(p);
+        break;
+      }
+    }
+
+    return { shelves, crates, lamps, batteries, start, exit, seekers };
   }
 
   // 连通性检查：0.25m 网格 BFS（桶身半径 0.45m），起点必须能走到每块电池和出口
@@ -607,6 +630,46 @@
     return { group: g, armL, armR };
   }
 
+  // ---------------- 趋光者 ----------------
+  // 从前面沿走廊爬过来的苍白东西：没有眼睛，被灯光吸引；
+  // 用右车的闪光正面照它就会尖啸着退走
+  function buildSeeker() {
+    const g = new THREE.Group();
+    const skin = new THREE.MeshLambertMaterial({ color: 0x9a927f });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x2b2721 });
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), skin);
+    torso.scale.set(1.0, 0.72, 1.35);
+    torso.position.y = 0.42;
+    g.add(torso); reg(torso, 0xfff0c0);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), skin);
+    head.position.set(0, 0.5, -0.42);
+    g.add(head); reg(head, 0xffffd8);
+
+    // 嘴（暗红）
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4a0c0c }));
+    mouth.position.set(0, 0.45, -0.58);
+    g.add(mouth); reg(mouth, 0x200000);
+
+    // 六条细腿
+    const legs = [];
+    const legGeo = new THREE.CylinderGeometry(0.035, 0.02, 0.62, 6);
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1;
+      const k = i % 3;
+      const leg = new THREE.Mesh(legGeo, dark);
+      leg.position.set(side * 0.34, 0.3, -0.28 + k * 0.28);
+      leg.rotation.z = side * -0.9;
+      leg.rotation.x = (k - 1) * 0.3;
+      g.add(leg); reg(leg, 0xd8c8a0);
+      legs.push(leg);
+    }
+
+    scene.add(g);
+    return { group: g, legs };
+  }
+
   // ============================================================
   //  后期：把两个渲染目标画到左右面板里
   // ============================================================
@@ -705,6 +768,7 @@
   const batteryViews = [];
   for (let i = 0; i < BATTERY_COUNT; i++) batteryViews.push(buildBattery());
   const listenerView = buildListener();
+  const seekerViews = [buildSeeker(), buildSeeker()];
 
   const flashSpot = new THREE.SpotLight(0xe2fff0, 0, 18, 0.6, 0.55, 1.1);
   scene.add(flashSpot);
@@ -845,7 +909,7 @@
   let camYaw = 0;
   let camPan = 0;
 
-  let listener, batteries, exitState;
+  let listener, seekers, batteries, exitState;
   let trail = [];           // 桶身走过的路径（聆听者沿这条路线跟来）
   let trailTimer = 0;
   let listenerCreakT = 0;
@@ -985,6 +1049,9 @@
     listener = { x: body.x + Math.sin(body.yaw) * 1.4, z: body.z + Math.cos(body.yaw) * 1.4, r: 0.32, yaw: body.yaw, ti: 0, fleeT: 0, startDelay: 5 };
     listenerCreakT = 0;
 
+    // 趋光者：每局 2 只，出生在远离起点的暗处；靠近才追，被闪光正面照到会退走
+    seekers = (level.seekers || []).map((s) => ({ x: s.x, z: s.z, r: 0.34, yaw: 0, state: 'idle', timer: 0 }));
+
     batteries = level.batteries.map((b) => ({ x: b.x, z: b.z, taken: false, phase: Math.random() * TAU }));
     exitState = { unlocked: false };
 
@@ -1050,8 +1117,9 @@
     showOverlay('win');
   }
 
+  // 闪光：不需要开热成像 / 夜视，随时可以按（左键）。和所有设备共用同一个电量池。
   function tryFlash() {
-    if (G.mode !== 'playing' || !G.nightOn || G.flashCd > 0 || G.flashT > 0.4) return;
+    if (G.mode !== 'playing' || G.flashCd > 0 || G.flashT > 0.4) return;
     G.flashT = FLASH_TIME;
     G.flashCd = FLASH_CD;
     G.power = Math.max(0, G.power - 4);
@@ -1273,12 +1341,74 @@
     // ---- 出口 ----
     if (exitState.unlocked && dist(body.x, body.z, level.exit.x, level.exit.z) < 2.0) { win(); return; }
 
-    // ---- 怪物（当前只保留聆听者）----
+    // ---- 怪物 ----
     updateTrail(dt);
     updateListener(dt);
     if (G.mode !== 'playing') return;
+    updateSeekers(dt);
+    if (G.mode !== 'playing') return;
 
     updateCamera(dt);
+  }
+
+  // 闪光是否照到某个点：以右车为顶点，正前方 FLASH_RANGE 米、±FLASH_HALF_ANGLE 的锥形
+  function flashConeHit(px, pz) {
+    const dx = px - cartR.x, dz = pz - cartR.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.3) return true;
+    if (d > FLASH_RANGE) return false;
+    const fx = -Math.sin(cartR.yaw), fz = -Math.cos(cartR.yaw);
+    return (dx * fx + dz * fz) / d > Math.cos(FLASH_HALF_ANGLE);
+  }
+
+  // 趋光者：在暗处游荡 → 玩家进入 15m 就朝桶身爬来（0.75 m/s，慢于雪橇但会堵路）
+  // → 被右车闪光正面照到 → 退走 4 秒 → 龟缩 9 秒 → 再出来
+  function updateSeekers(dt) {
+    for (const s of seekers) {
+      if (s.state === 'sleep') {
+        s.timer -= dt;
+        if (s.timer <= 0) s.state = 'idle';
+        continue;
+      }
+      const d = dist(s.x, s.z, body.x, body.z);
+
+      if (s.state === 'flee') {
+        const dx = s.x - body.x, dz = s.z - body.z;
+        const dd = Math.hypot(dx, dz) || 1;
+        s.x += (dx / dd) * SEEKER_FLEE_SPEED * dt;
+        s.z += (dz / dd) * SEEKER_FLEE_SPEED * dt;
+        collide(s, s.r);
+        s.yaw = Math.atan2(-dx, -dz);
+        s.timer -= dt;
+        if (s.timer <= 0) { s.state = 'sleep'; s.timer = SEEKER_SLEEP_T; }
+        continue;
+      }
+
+      // 被闪光正面照到 → 逼退
+      if (G.flashT > 0.1 && flashConeHit(s.x, s.z)) {
+        s.state = 'flee';
+        s.timer = SEEKER_FLEE_T;
+        pushToast('闪光把它逼退了');
+        beep(900, 0.2, 'square', 0.035);
+        continue;
+      }
+
+      if (s.state === 'idle') {
+        if (d < SEEKER_CHASE_RANGE) {
+          s.state = 'chase';
+          beep(160, 0.3, 'sawtooth', 0.05);
+        }
+      } else if (s.state === 'chase') {
+        const dx = body.x - s.x, dz = body.z - s.z;
+        const dd = Math.hypot(dx, dz) || 1;
+        s.x += (dx / dd) * SEEKER_SPEED * dt;
+        s.z += (dz / dd) * SEEKER_SPEED * dt;
+        collide(s, s.r);
+        s.yaw = Math.atan2(-dx, -dz);
+        if (d > SEEKER_CHASE_RANGE + 6) s.state = 'idle';
+        if (d < SEEKER_KILL_DIST) { die('被趋光者扑倒'); return; }
+      }
+    }
   }
 
   // ============================================================
@@ -1331,6 +1461,13 @@
       L.fleeT = LISTENER_FLEE_T;
       pushToast('它退走了');
       beep(520, 0.25, 'sine', 0.04);
+      return;
+    }
+    // 如果它正好绕到了前面，闪光正面照到也能逼退它
+    if (G.flashT > 0.1 && flashConeHit(L.x, L.z)) {
+      L.fleeT = LISTENER_FLEE_T;
+      pushToast('闪光把它逼退了');
+      beep(900, 0.2, 'square', 0.035);
       return;
     }
 
@@ -1429,6 +1566,19 @@
     const sway = Math.sin(t * 3.2) * 0.12;
     listenerView.armL.rotation.x = sway;
     listenerView.armR.rotation.x = -sway;
+
+    // 趋光者
+    seekers.forEach((s, i) => {
+      const v = seekerViews[i];
+      if (!v) return;
+      v.group.visible = s.state !== 'sleep';
+      v.group.position.set(s.x, 0, s.z);
+      v.group.rotation.y = s.yaw;
+      const moving = s.state === 'chase' || s.state === 'flee';
+      for (let k = 0; k < v.legs.length; k++) {
+        v.legs[k].rotation.x = (k % 3 - 1) * 0.3 + (moving ? Math.sin(t * 14 + k * 1.9) * 0.3 : Math.sin(t * 1.4 + k) * 0.06);
+      }
+    });
 
     // 出口
     exitView.signMat.opacity = exitState.unlocked ? 1 : 0.45;
@@ -1568,7 +1718,7 @@
     hctx.font = '10px Consolas, "Microsoft YaHei", monospace';
     hctx.textAlign = 'left';
     hctx.fillStyle = flashReady ? 'rgba(141,255,190,0.75)' : 'rgba(140,150,165,0.6)';
-    hctx.fillText('左键 强光', rrct.x + 10, hy + 16);
+    hctx.fillText('左键 闪光', rrct.x + 10, hy + 16);
 
     // ---- 准星 ----
     const cx = W / 2, cy = H / 2;
@@ -1594,6 +1744,19 @@
       hctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
       hctx.fillStyle = 'rgba(255,80,80,' + a + ')';
       hctx.fillText('电量不足', W / 2, 112);
+    }
+    // 前面有趋光者扑过来
+    for (const s of seekers) {
+      if (s.state === 'chase') {
+        const ds = dist(s.x, s.z, body.x, body.z);
+        if (ds < 9) {
+          const a = 0.5 + 0.45 * Math.sin(t * 7);
+          hctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+          hctx.fillStyle = 'rgba(255,190,120,' + a + ')';
+          hctx.fillText('前面有东西扑过来 —— 左键闪光', W / 2, H - 118);
+          break;
+        }
+      }
     }
     // 背后的脚步声（聆听者靠近时给个文字提示）
     if (listener.startDelay <= 0 && listener.fleeT <= 0) {
@@ -1624,7 +1787,7 @@
     hctx.font = '11px Consolas, "Microsoft YaHei", monospace';
     hctx.textAlign = 'center';
     hctx.fillStyle = 'rgba(160,172,190,0.55)';
-    hctx.fillText('W 左车前进 · A/D 往左/右拉 · S 倒车 · 鼠标指地面 右车 · Q 热成像 · E 夜视 · 左键 强光 · 空格 回头 · Esc 暂停', W / 2, H - 22);
+    hctx.fillText('W 左车前进 · A/D 往左/右拉 · S 倒车 · 鼠标指地面 右车 · Q 热成像 · E 夜视 · 左键 闪光 · 空格 回头 · Esc 暂停', W / 2, H - 22);
     hctx.textAlign = 'left';
 
     // 低电 / 聆听者逼近 红色暗角
@@ -1698,10 +1861,10 @@
     if (kind === 'title') {
       ovEyebrow.textContent = 'DUAL-SENSOR HORROR · 3D 玩法原型';
       ovTitle.textContent = '桶形机器人';
-      ovText.innerHTML = '你是一台桶形机器人，两辆小车像拉雪橇的狗一样拴在桶身正前方：左边的小车装<b>热成像</b>，右边的小车装<b>夜视仪</b>，背后还有一台摄像头。<br>两辆车永远只在桶身正前方约 ±30° 的扇形里跑（不会跑出视野，也不会把镜头拽着转圈）。<b>W</b> 左车前进、<b>A / D</b> 左车往左 / 右拉，<b>鼠标指向地面</b> 右车就开过去，<b>S</b> 倒车；桶身被两车的中点拖着走，并朝它们的方向转。想看身后按住空格<b>回头看</b>。';
+      ovText.innerHTML = '你是一台桶形机器人，两辆小车像拉雪橇的狗一样拴在桶身正前方：左边的小车装<b>热成像</b>，右边的小车装<b>夜视仪</b>，背后还有一台摄像头。<br>两辆车永远只在桶身正前方约 ±30° 的扇形里跑（不会跑出视野，也不会把镜头拽着转圈）。<b>W</b> 左车前进、<b>A / D</b> 左车往左 / 右拉，<b>鼠标指向地面</b> 右车就开过去，<b>S</b> 倒车；桶身被两车的中点拖着走，并朝它们的方向转。<b>左键</b>闪光（不用开传感器，从右车前方照出去，和所有设备共用同一个电量池）；想看身后按住空格<b>回头看</b>。';
       ovKeys.style.display = '';
       ovGoal.style.display = '';
-      ovTips.textContent = '每局地图随机生成（起点在一个角，出口在对面墙上，10 块电池分散在各区）。目前只有一只怪物——聆听者：它沿你的足迹从背后跟来，你停下它就逼近；按住空格回头看到它，它就退走 7 秒。';
+      ovTips.textContent = '每局地图随机生成（起点在一个角，出口在对面墙上，10 块电池分散在各区）。聆听者：从背后沿你的足迹跟来，空格回头（12m 内）退走 7 秒。趋光者：从前面沿走廊爬来，把右车对着它按左键闪光（8m、正前方 ±34°）逼退；闪光是短暂的，冷却 2.2 秒，和所有设备共用同一个电量池。';
       startBtn.textContent = '进入仓库';
     } else if (kind === 'paused') {
       ovEyebrow.textContent = 'PAUSED';
@@ -1793,6 +1956,7 @@
     pauseGame, resumeGame,
     get camPan() { return camPan; },
     get listener() { return listener; },
+    get seekers() { return seekers; },
     get trail() { return trail; },
     get level() { return level; },
     get batteries() { return batteries; },
