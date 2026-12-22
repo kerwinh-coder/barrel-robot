@@ -11,38 +11,57 @@ on:
       - 'src/**'
       - 'vendor/**'
       - 'docs/**'
+      - 'legacy-2d/**'
       - 'README.md'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
+  group: barrel-robot-pages
   cancel-in-progress: true
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      # Use a fresh environment to avoid inherited branch/protection rules
+      # on the automatically-created github-pages environment.
+      name: barrel-robot-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Prepare site
         run: |
+          set -eux
           mkdir -p site/dashboard
           cp index.html game.js movement-lab.html README.md site/
           cp -R docs legacy-2d src vendor site/
           cp -R dashboard/. site/dashboard/
           touch site/.nojekyll
+
+      - name: Verify published files
+        run: |
+          set -eux
+          test -s site/index.html
+          test -s site/dashboard/index.html
+          test -s site/dashboard/progress.json
+          test -s site/game.js
+          test -s site/vendor/three.min.js
+          find site -maxdepth 2 -type f | sort | head -80
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
