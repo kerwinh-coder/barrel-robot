@@ -241,15 +241,47 @@
       m.position.set(s.x, s.h / 2, s.z);
       scene.add(m);
       reg(m, 0x10121f);
-      // 顶部横梁感
+      // 顶部横梁与面向通道一侧的钢制货架骨架。
       const beam = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.06, 0.1, s.d + 0.06), new THREE.MeshLambertMaterial({ color: 0x3b4150 }));
       beam.position.set(s.x, s.h + 0.05, s.z);
       scene.add(beam);
       reg(beam, 0x11131d);
-      // 货架上的箱子
-      const rnd = mulberry32(Math.round((s.x + 30) * 131 + (s.z + 30) * 17));
+
       const horizontal = s.w > s.d;
       const len = horizontal ? s.w : s.d;
+      const faceRot = horizontal ? 0 : Math.PI / 2;
+      const faceX = horizontal ? s.x : s.x + (s.x < 0 ? 1 : -1) * (s.w / 2 + 0.035);
+      const faceZ = horizontal ? s.z + (s.z < 0 ? 1 : -1) * (s.d / 2 + 0.035) : s.z;
+      const detail = (w, h, d, x, y, z, color, heat) => {
+        const part = boxMesh(w, h, d, x, y, z, color, heat);
+        part.rotation.y = faceRot;
+        return part;
+      };
+      // 三根立柱、层间横梁和编号牌，让货架从整块灰色墙体变成可读的工业设备。
+      for (const along of [-len / 2 + 0.12, 0, len / 2 - 0.12]) {
+        const px = horizontal ? s.x + along : faceX;
+        const pz = horizontal ? faceZ : s.z + along;
+        detail(0.085, s.h + 0.04, 0.085, px, s.h / 2, pz, 0x151c28, 0x080b12);
+        detail(0.13, 0.11, 0.12, px, 0.08, pz, 0x596477, 0x181c26);
+        for (const y of [0.18, s.h * 0.52, s.h - 0.12]) {
+          detail(len / 3 + 0.08, 0.065, 0.075, horizontal ? s.x : faceX, y,
+            horizontal ? faceZ : s.z, 0x596477, 0x181c26);
+        }
+      }
+      // 货架编号牌与状态灯（不参与交互，仅强化空间识别）。
+      const labelX = horizontal ? s.x : faceX;
+      const labelZ = horizontal ? faceZ : s.z;
+      detail(0.58, 0.22, 0.045, labelX, s.h - 0.34, labelZ, 0x111925, 0x05080e);
+      detail(0.12, 0.035, 0.018, labelX - 0.19, s.h - 0.34, labelZ + (horizontal ? 0.03 : 0), 0xd08a3a, 0xffa34a);
+      // 货架底部的黄色防撞护角。
+      for (const along of [-len / 2 + 0.16, len / 2 - 0.16]) {
+        const px = horizontal ? s.x + along : faceX;
+        const pz = horizontal ? faceZ : s.z + along;
+        detail(0.22, 0.16, 0.12, px, 0.09, pz, 0xb87932, 0xffa34a);
+      }
+
+      // 货架上的箱子
+      const rnd = mulberry32(Math.round((s.x + 30) * 131 + (s.z + 30) * 17));
       const n = Math.max(1, Math.floor(len / 2.2));
       for (let i = 0; i < n; i++) {
         if (rnd() < 0.25) continue;
@@ -283,9 +315,29 @@
       shade.position.set(l.x, 3.16, l.z);
       scene.add(shade);
       reg(shade, 0x1a1a1f);
+      // 灯具吊线与顶座：让光源有明确的安装结构，而不是悬浮在空中。
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.58, 6), new THREE.MeshLambertMaterial({ color: 0x171c26 }));
+      cable.position.set(l.x, 3.58, l.z);
+      scene.add(cable);
+      reg(cable, 0x080a10);
+      boxMesh(0.28, 0.055, 0.28, l.x, 3.89, l.z, 0x343b49, 0x10131b);
       l.light = new THREE.PointLight(0xffb066, l.intensity, l.dist, 1.5);
       l.light.position.set(l.x, 2.95, l.z);
       scene.add(l.light);
+    }
+
+    // 墙脚防护踢脚线与顶部走线槽，给白盒仓库补足尺度和结构层次。
+    for (const w of OUTER) {
+      const horizontal = w.w > w.d;
+      const innerOffset = horizontal ? (w.z < 0 ? 1 : -1) : (w.x < 0 ? 1 : -1);
+      const trimLength = horizontal ? w.w - 0.45 : w.d - 0.45;
+      const trimX = horizontal ? w.x : w.x + innerOffset * (w.w / 2 + 0.025);
+      const trimZ = horizontal ? w.z + innerOffset * (w.d / 2 + 0.025) : w.z;
+      const trim = boxMesh(horizontal ? trimLength : 0.07, 0.12, horizontal ? 0.07 : trimLength,
+        trimX, 0.16, trimZ, 0x3b4351, 0x111722);
+      const upper = boxMesh(horizontal ? trimLength : 0.055, 0.055, horizontal ? 0.055 : trimLength,
+        trimX, 3.62, trimZ, 0x242c39, 0x0b1019);
+      trim.castShadow = upper.castShadow = false;
     }
   }
 
