@@ -37,6 +37,10 @@
 | 空格（按住） | 回头看 |
 | Esc | 暂停 |
 
+## 双车牵引实验场（v0.1）
+
+打开 [`movement-lab.html`](movement-lab.html) 可独立测试双车牵引模型，不会修改正式仓库关卡。左车使用 WASD，右车默认点击地面给出目标点，也可切换方向模式；画面显示管道张力、车速、主体速度与角速度。模型位于 `src/movement/physics-model.js`，不依赖 Three.js 或 DOM。
+
 ## 研发文档
 
 - [项目状态与研发边界](docs/00-项目状态与研发边界.md) — 当前定位、保留/暂停项、证据等级。
@@ -48,6 +52,7 @@
 - [目标代码架构](docs/06-目标代码架构.md) — 模块职责与渐进拆分方式。
 - [验证矩阵](docs/07-验证矩阵.md) — 代码、系统、可用性和体验验证。
 - [控制手感诊断](docs/08-控制手感诊断.md) — v7 为什么偏离双车驱动，以及 v8 牵引模型实验假设。
+- [双车牵引实验记录](docs/09-双车牵引实验记录.md) — 实验场操作、模型假设、当前限制与验收记录。
 
 ## 重构原则
 
@@ -65,6 +70,8 @@
 node --check game.js
 node --check src/movement/movement-math.js
 node tests/movement/movement-math.test.cjs
+node --check src/movement/physics-model.js
+node tests/movement/physics-model.test.cjs
 ```
 
 ## 历史版本
