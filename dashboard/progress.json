@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-22",
+  "current": {
+    "title": "建立可核验的研发控制台",
+    "detail": "正在把仓库提交、Draft PR、GitHub Actions 和人工维护的阶段记录整合到独立看板。"
+  },
+  "next": "部署并验证 Pages；随后恢复并确认 v7 游戏行为基线，再单独修复牵引实验模型的位置积分问题。",
+  "phases": [
+    {
+      "title": "项目边界与重构路线",
+      "detail": "明确保留现有可玩基线、暂停怪物系统，建立分阶段架构与验证文档。",
+      "status": "done",
+      "label": "已完成"
+    },
+    {
+      "title": "纯数学模块与自动化测试",
+      "detail": "拆出 movement-math / physics-model，加入 Node 测试和 GitHub Actions；当前 CI 最近一次通过。",
+      "status": "done",
+      "label": "自动化通过"
+    },
+    {
+      "title": "研发进度控制台",
+      "detail": "读取提交、PR、Actions，并记录当前任务与下一步；Pages 发布正在接入。",
+      "status": "active",
+      "label": "进行中"
+    },
+    {
+      "title": "恢复并确认 v7 行为基线",
+      "detail": "以原 Three.js 场景、双车、实体管道、鼠标地面目标和雪橇式主体跟随作为比较基准。",
+      "status": "",
+      "label": "待开始"
+    },
+    {
+      "title": "修复并隔离牵引物理实验",
+      "detail": "先修复车辆位置积分、反作用力与边界约束，再独立比较，不直接替换正式移动系统。",
+      "status": "",
+      "label": "待开始"
+    },
+    {
+      "title": "渐进式代码拆分与体验验收",
+      "detail": "每个模块改动都保持可运行、可回退；自动测试与实际玩家体验分开验收。",
+      "status": "",
+      "label": "待开始"
+    }
+  ]
+}
