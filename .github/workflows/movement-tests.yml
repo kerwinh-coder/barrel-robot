@@ -1,0 +1,18 @@
+name: Movement model tests
+on:
+  push:
+    branches: [main, refactor/prototype-foundation]
+  pull_request:
+    branches: [main]
+jobs:
+  movement-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check src/movement/physics-model.js
+      - run: node tests/movement/physics-model.test.cjs
+      - run: node --check src/movement/movement-math.js
+      - run: node tests/movement/movement-math.test.cjs
