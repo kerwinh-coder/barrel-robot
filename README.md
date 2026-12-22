@@ -45,6 +45,10 @@
 
 打开 [`movement-lab.html`](movement-lab.html) 可独立测试双车牵引模型，不会修改正式仓库关卡。左车使用 WASD，右车默认点击地面给出目标点，也可切换方向模式；画面显示管道张力、车速、主体速度与角速度。模型位于 `src/movement/physics-model.js`，不依赖 Three.js 或 DOM。
 
+## 协调牵引实验场（v8 首轮）
+
+打开 [`movement-lab-v8.html`](movement-lab-v8.html) 查看双车独立驱动、单向柔性管道牵引和双车柔性耦合的独立实验。左车 WASD，右车方向键；该版本不含场景碰撞，且不替换 v7 正式关卡。模型与自动测试分别位于 `src/movement/coordinated-tow-v8.js` 和 `tests/movement/coordinated-tow-v8.test.cjs`。
+
 ## 研发文档
 
 - [项目状态与研发边界](docs/00-项目状态与研发边界.md) — 当前定位、保留/暂停项、证据等级。
@@ -56,7 +60,8 @@
 - [目标代码架构](docs/06-目标代码架构.md) — 模块职责与渐进拆分方式。
 - [验证矩阵](docs/07-验证矩阵.md) — 代码、系统、可用性和体验验证。
 - [控制手感诊断](docs/08-控制手感诊断.md) — v7 为什么偏离双车驱动，以及 v8 牵引模型实验假设。
-- [双车牵引实验记录](docs/09-双车牵引实验记录.md) — 实验场操作、模型假设、当前限制与验收记录。
+- [双车牵引实验记录](docs/09-双车牵引实验记录.md)
+- [协调牵引 v8 设计与验收](docs/10-协调牵引v8设计与验收.md) — 实验场操作、模型假设、当前限制与验收记录。
 
 ## 重构原则
 
@@ -74,6 +79,8 @@
 node --check game.js
 node --check src/movement/movement-math.js
 node tests/movement/movement-math.test.cjs
+node --check src/movement/coordinated-tow-v8.js
+node tests/movement/coordinated-tow-v8.test.cjs
 node --check src/movement/physics-model.js
 node tests/movement/physics-model.test.cjs
 ```
