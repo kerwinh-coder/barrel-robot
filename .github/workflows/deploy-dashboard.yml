@@ -39,8 +39,6 @@ jobs:
           cp -R docs legacy-2d src vendor site/
           cp -R dashboard/. site/dashboard/
           touch site/.nojekyll
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
