@@ -263,10 +263,10 @@
         const pz = horizontal ? faceZ : s.z + along;
         detail(0.085, s.h + 0.04, 0.085, px, s.h / 2, pz, 0x151c28, 0x080b12);
         detail(0.13, 0.11, 0.12, px, 0.08, pz, 0x596477, 0x181c26);
-        for (const y of [0.18, s.h * 0.52, s.h - 0.12]) {
-          detail(len / 3 + 0.08, 0.065, 0.075, horizontal ? s.x : faceX, y,
-            horizontal ? faceZ : s.z, 0x596477, 0x181c26);
-        }
+      }
+      for (const y of [0.18, s.h * 0.52, s.h - 0.12]) {
+        detail(len + 0.08, 0.065, 0.075, horizontal ? s.x : faceX, y,
+          horizontal ? faceZ : s.z, 0x596477, 0x181c26);
       }
       // 货架编号牌与状态灯（不参与交互，仅强化空间识别）。
       const labelX = horizontal ? s.x : faceX;
