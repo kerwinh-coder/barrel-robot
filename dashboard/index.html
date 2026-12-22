@@ -27,18 +27,18 @@ h1{font-size:clamp(27px,4vw,40px);letter-spacing:.4px;margin:5px 0 4px}.sub{colo
 <header><div><div class="eyebrow">BARREL ROBOT / PROJECT CONTROL</div><h1>项目研发控制台</h1><p class="sub">桶形机器人 · 双传感器 3D 原型 · 研发进度与自动化验证</p></div>
 <div class="head-actions"><button class="btn" id="refresh">↻ 立即刷新</button><a class="btn" href="../">打开游戏原型 ↗</a></div></header>
 <section class="grid">
-<div class="card span-3"><h2>当前研发分支</h2><div class="metric" style="font-size:17px">prototype-foundation</div><div class="small">refactor / 独立工作分支</div></div>
+<div class="card span-3"><h2>当前研发分支</h2><div class="metric" style="font-size:17px">coordinated-tow-v8</div><div class="small">refactor / 独立工作分支</div></div>
 <div class="card span-3"><h2>Draft PR</h2><div class="metric" id="pr-state">读取中…</div><div class="small" id="pr-title">#1 · 项目基础重构</div></div>
 <div class="card span-3"><h2>最近自动化测试</h2><div class="metric" id="ci-state">读取中…</div><div class="small" id="ci-meta">GitHub Actions</div></div>
 <div class="card span-3"><h2>最近提交</h2><div class="metric" id="commit-count">—</div><div class="small">显示最近 8 次提交</div></div>
 <div class="card span-7"><div class="section-head"><h2>研发阶段</h2><span class="pill">项目记录 · 非内部思考流</span></div><div id="phases" class="skeleton">正在读取阶段记录…</div></div>
-<div class="card span-5"><h2>当前工作焦点</h2><div id="focus" class="skeleton">正在读取…</div><div class="links"><a href="https://github.com/kerwinh-coder/barrel-robot/pull/1">查看 Draft PR ↗</a><a href="https://github.com/kerwinh-coder/barrel-robot/actions">查看 Actions ↗</a><a href="https://github.com/kerwinh-coder/barrel-robot/tree/refactor/prototype-foundation/docs">研发文档 ↗</a></div></div>
+<div class="card span-5"><h2>当前工作焦点</h2><div id="focus" class="skeleton">正在读取…</div><div class="links"><a href="https://github.com/kerwinh-coder/barrel-robot/pull/1">查看 Draft PR ↗</a><a href="https://github.com/kerwinh-coder/barrel-robot/actions">查看 Actions ↗</a><a href="https://github.com/kerwinh-coder/barrel-robot/tree/feature/coordinated-tow-v8/docs">研发文档 ↗</a></div></div>
 <div class="card span-7"><div class="section-head"><h2>最近提交记录</h2><span class="small">GitHub API 实时读取</span></div><div id="commits" class="list skeleton">读取中…</div></div>
 <div class="card span-5"><div class="section-head"><h2>自动化运行记录</h2><span class="small">GitHub Actions</span></div><div id="runs" class="list skeleton">读取中…</div></div>
-<div class="card span-12"><h2>数据边界与说明</h2><p class="muted" style="margin:0">提交、PR、工作流状态来自 GitHub API；研发阶段、当前焦点和下一步来自仓库内的 <code>progress.json</code>。看板每 60 秒自动刷新。它记录已提交、可核验的工作，不展示未提交的内部操作或模型思考。页面公开可访问，请勿在进度文件中写入密钥、个人隐私或其他敏感信息。</p><div class="footer"><span id="updated">数据更新时间：等待首次同步</span><span>自动刷新：60 秒 · <a href="https://github.com/kerwinh-coder/barrel-robot/tree/refactor/prototype-foundation/dashboard">看板源文件 ↗</a></span></div></div>
+<div class="card span-12"><h2>数据边界与说明</h2><p class="muted" style="margin:0">提交、PR、工作流状态来自 GitHub API；研发阶段、当前焦点和下一步来自仓库内的 <code>progress.json</code>。看板每 60 秒自动刷新。它记录已提交、可核验的工作，不展示未提交的内部操作或模型思考。页面公开可访问，请勿在进度文件中写入密钥、个人隐私或其他敏感信息。</p><div class="footer"><span id="updated">数据更新时间：等待首次同步</span><span>自动刷新：60 秒 · <a href="https://github.com/kerwinh-coder/barrel-robot/tree/feature/coordinated-tow-v8/dashboard">看板源文件 ↗</a></span></div></div>
 </section></main>
 <script>
-const owner="kerwinh-coder",repo="barrel-robot",branch="refactor/prototype-foundation",api="https://api.github.com/repos/"+owner+"/"+repo;
+const owner="kerwinh-coder",repo="barrel-robot",branch="feature/coordinated-tow-v8",api="https://api.github.com/repos/"+owner+"/"+repo;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ago=s=>{if(!s)return"";const sec=Math.max(0,(Date.now()-new Date(s).getTime())/1000);return sec<60?"刚刚":sec<3600?Math.floor(sec/60)+" 分钟前":sec<86400?Math.floor(sec/3600)+" 小时前":Math.floor(sec/86400)+" 天前"};
