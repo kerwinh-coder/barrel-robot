@@ -1,13 +1,14 @@
 name: Deploy project dashboard
 on:
   push:
-    branches: [refactor/prototype-foundation]
+    branches: [refactor/prototype-foundation, feature/coordinated-tow-v8]
     paths:
       - 'dashboard/**'
       - '.github/workflows/deploy-dashboard.yml'
       - 'index.html'
       - 'game.js'
       - 'movement-lab.html'
+      - 'movement-lab-v8.html'
       - 'src/**'
       - 'vendor/**'
       - 'docs/**'
@@ -42,7 +43,7 @@ jobs:
         run: |
           set -eux
           mkdir -p site/dashboard
-          cp index.html game.js movement-lab.html README.md site/
+          cp index.html game.js movement-lab.html movement-lab-v8.html README.md site/
           cp -R docs legacy-2d src vendor site/
           cp -R dashboard/. site/dashboard/
           touch site/.nojekyll
@@ -54,6 +55,8 @@ jobs:
           test -s site/dashboard/index.html
           test -s site/dashboard/progress.json
           test -s site/game.js
+          test -s site/movement-lab-v8.html
+          test -s site/src/movement/coordinated-tow-v8.js
           test -s site/vendor/three.min.js
           find site -maxdepth 2 -type f | sort | head -80
 
