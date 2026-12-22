@@ -46,6 +46,24 @@
   const FLASH_TIME = 0.9;        // 强光持续时间
   const FLASH_CD = 2.2;          // 强光冷却
 
+  // ---- 怪物参数（三只怪分别针对这个操作模式的三个软肋）----
+  // 聆听者：从背后沿你走过的路线跟来（针对“看不见身后 / 只能回头”）
+  const LISTENER_FOLLOW = 1.05;   // 你在移动时它的速度
+  const LISTENER_STILL = 0.5;     // 你停下时它的速度
+  const LISTENER_FLEE_T = 7.0;    // 被回头看到后逃跑时间
+  const LISTENER_FLEE_SPEED = 2.6;
+  const LISTENER_SCARE_DIST = 12; // 回头时它在这个距离内才会被吓退
+  const LISTENER_KILL_DIST = 1.05;
+  // 墙角爬影：躲在角落，钳住靠太近的小车（针对“拿小车去探角落 + 强光”）
+  const CRAWLER_TRIGGER = 2.1;    // 小车进入巢穴这个距离会被钳住
+  const CRAWLER_BODY_KILL = 1.6;  // 本体直接贴到巢穴会被拖走
+  const CRAWLER_HIDE_T = 6.0;     // 被强光照到后躲回角落的时间
+  const FLASH_RANGE = 6.5;        // 强光作用距离
+  const FLASH_CONE = 0.6;         // 强光半角（弧度，约 34°）
+  // 庞然巨物：看不见，靠电量感应（针对“两个传感器一起开”）
+  const LEVI_START = { x: 8.5, z: -6.5 };
+  const LEVI_KILL_DIST = 2.4;
+
   // ============================================================
   //  地图（米）
   // ============================================================
@@ -88,13 +106,20 @@
   ];
 
   const BATTERY_SPOTS = [
-    { x: -12.6, z: -8.8 },
-    { x: 0.6, z: -9.4 },
-    { x: 12.6, z: -9.0 },
-    { x: 12.6, z: 0.6 },
-    { x: -13.2, z: 9.5 },
-    { x: -0.5, z: 9.4 },
-    { x: 12.6, z: 9.5 }
+    { x: -12.6, z: -8.8 },   // 西北角：爬影看守
+    { x: 0.6, z: -9.4 },     // 北侧走廊
+    { x: 12.6, z: -9.0 },    // 出口旁
+    { x: 12.6, z: 0.6 },     // 东侧：爬影看守
+    { x: -13.2, z: 9.5 },    // 起点旁（教学）
+    { x: -0.5, z: 9.4 },     // 南侧
+    { x: 12.6, z: 9.5 }      // 东南角：爬影看守
+  ];
+
+  // 墙角爬影的巢穴（都在角落 / 货架端头，且都守着一块电池）
+  const LAIRS = [
+    { x: -14.0, z: -9.6 },
+    { x: 13.9, z: 1.4 },
+    { x: 13.9, z: 9.9 }
   ];
 
   // 碰撞盒（外墙 + 货架 + 箱子）
@@ -440,6 +465,108 @@
     return g;
   }
 
+  // ---------------- 聆听者 ----------------
+  function buildListener() {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshLambertMaterial({ color: 0x191b26 });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 1.5, 10), dark);
+    torso.position.y = 0.95;
+    g.add(torso); reg(torso, 0xffe9b0);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), dark);
+    head.position.y = 1.86;
+    g.add(head); reg(head, 0xffffd8);
+
+    const armGeo = new THREE.CylinderGeometry(0.045, 0.03, 1.25, 6);
+    const armL = new THREE.Mesh(armGeo, dark);
+    armL.position.set(-0.3, 1.05, -0.08);
+    armL.rotation.z = 0.22;
+    g.add(armL); reg(armL, 0xffe0a0);
+    const armR = new THREE.Mesh(armGeo, dark);
+    armR.position.set(0.3, 1.05, -0.08);
+    armR.rotation.z = -0.22;
+    g.add(armR); reg(armR, 0xffe0a0);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2c2c });
+    for (const sx of [-0.065, 0.065]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), eyeMat);
+      e.position.set(sx, 1.9, -0.18);
+      g.add(e); reg(e, 0xffffff);
+    }
+
+    scene.add(g);
+    return { group: g, armL, armR };
+  }
+
+  // ---------------- 墙角爬影 ----------------
+  function buildCrawler() {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshLambertMaterial({ color: 0x0a0b10 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), dark);
+    body.scale.set(1.0, 0.55, 1.35);
+    body.position.y = 0.22;
+    g.add(body); reg(body, 0xfff0b8);
+
+    const legs = [];
+    const legGeo = new THREE.CylinderGeometry(0.028, 0.012, 0.95, 6);
+    for (let i = 0; i < 8; i++) {
+      const side = i < 4 ? -1 : 1;
+      const k = i % 4;
+      const leg = new THREE.Mesh(legGeo, dark);
+      leg.position.set(side * 0.4, 0.3, -0.36 + k * 0.24);
+      leg.rotation.z = side * -1.05;
+      leg.rotation.x = (k - 1.5) * 0.32;
+      g.add(leg); reg(leg, 0xffe8a0);
+      legs.push(leg);
+    }
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
+    for (const [ex, ez] of [[-0.1, -0.4], [0.1, -0.4], [-0.19, -0.33], [0.19, -0.33]]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), eyeMat);
+      e.position.set(ex, 0.3, ez);
+      g.add(e); reg(e, 0xffffff);
+    }
+
+    scene.add(g);
+    return { group: g, legs };
+  }
+
+  // ---------------- 庞然巨物 ----------------
+  const levThermalMat = new THREE.MeshBasicMaterial({ color: 0xff7434, fog: false });
+  const levNightMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader:
+      'varying vec3 vP; uniform float uTime;' +
+      'float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }' +
+      'void main(){' +
+      '  float n = h(floor(vP * 9.0) + floor(uTime * 16.0));' +
+      '  float a = 0.22 + n * 0.62;' +
+      '  gl_FragColor = vec4(vec3(0.32, 1.0, 0.55) * (0.35 + n * 0.8), a);' +
+      '}'
+  });
+
+  function buildLeviathan() {
+    const g = new THREE.Group();
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    const parts = [
+      [0, 1.9, 0, 1.6], [1.2, 1.4, 0.4, 1.1], [-1.1, 1.5, -0.3, 1.2],
+      [0.3, 3.0, 0.2, 1.2], [-0.4, 2.6, 0.9, 0.9], [0.5, 1.2, -0.8, 0.95]
+    ];
+    const meshes = [];
+    for (const p of parts) {
+      const m = new THREE.Mesh(geo, levThermalMat);
+      m.position.set(p[0], p[1], p[2]);
+      m.scale.setScalar(p[3]);
+      g.add(m);
+      meshes.push(m);
+    }
+    g.visible = false;
+    scene.add(g);
+    return { group: g, meshes };
+  }
+
   // ============================================================
   //  后期：把两个渲染目标画到左右面板里
   // ============================================================
@@ -455,6 +582,8 @@
       uRectN: { value: new THREE.Vector4(0, 0, 1, 1) },
       uThermalOn: { value: 0 },
       uNightOn: { value: 0 },
+      uThermalBlocked: { value: 0 },
+      uNightBlocked: { value: 0 },
       uTime: { value: 0 },
       uFlash: { value: 0 }
     },
@@ -468,11 +597,13 @@
       'uniform vec4 uRectN;',
       'uniform float uThermalOn;',
       'uniform float uNightOn;',
+      'uniform float uThermalBlocked;',
+      'uniform float uNightBlocked;',
       'uniform float uTime;',
       'uniform float uFlash;',
       'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
       'float rbox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }',
-      'vec4 panel(vec2 px, vec4 r, sampler2D tex, float on, float night){',
+      'vec4 panel(vec2 px, vec4 r, sampler2D tex, float on, float night, float blocked){',
       '  if (px.x < r.x || px.y < r.y || px.x > r.x + r.z || px.y > r.y + r.w) return vec4(0.0);',
       '  vec2 p = px - r.xy;',
       '  vec2 size = r.zw;',
@@ -481,7 +612,11 @@
       '  vec2 uv = p / size;',
       '  float grain = hash(floor(uv * 380.0) + floor(uTime * 30.0) * 3.7);',
       '  vec3 col;',
-      '  if (on > 0.5) {',
+      '  if (on > 0.5 && blocked > 0.5) {',
+      '    // 小车被钳住：画面只剩雪花',
+      '    float bn = hash(floor(uv * 160.0) + floor(uTime * 22.0) * 5.1);',
+      '    col = night < 0.5 ? vec3(0.30, 0.10, 0.05) * bn : vec3(0.06, 0.26, 0.14) * bn;',
+      '  } else if (on > 0.5) {',
       '    vec3 src = texture2D(tex, uv).rgb;',
       '    if (night < 0.5) {',
       '      col = src * 1.15;',
@@ -505,8 +640,8 @@
       '}',
       'void main(){',
       '  vec2 px = gl_FragCoord.xy / uPR;',
-      '  vec4 a = panel(px, uRectT, tThermal, uThermalOn, 0.0);',
-      '  vec4 b = panel(px, uRectN, tNight, uNightOn, 1.0);',
+      '  vec4 a = panel(px, uRectT, tThermal, uThermalOn, 0.0, uThermalBlocked);',
+      '  vec4 b = panel(px, uRectN, tNight, uNightOn, 1.0, uNightBlocked);',
       '  gl_FragColor = a.a > 0.001 ? a : b;',
       '}'
     ].join('\n')
@@ -528,10 +663,17 @@
   const cartRView = buildCart(0x4dff9a);
   const pipes = buildPipes();
   const batteryViews = BATTERY_SPOTS.map(() => buildBattery());
+  const listenerView = buildListener();
+  const crawlerViews = LAIRS.map(() => buildCrawler());
+  const levView = buildLeviathan();
 
   const flashSpot = new THREE.SpotLight(0xe2fff0, 0, 18, 0.6, 0.55, 1.1);
   scene.add(flashSpot);
   scene.add(flashSpot.target);
+
+  // 回头看时背后摄像头的补光（否则身后一片黑，看不到聆听者）
+  const rearLight = new THREE.PointLight(0xffd2b0, 0, 16, 1.4);
+  scene.add(rearLight);
 
   const exitLight = new THREE.PointLight(0x5cff9a, 0, 9, 1.5);
   exitLight.position.set(EXIT.x, 2.2, EXIT.z + 0.6);
@@ -553,6 +695,9 @@
     lookBackCd: 0,
     flashT: 0,
     flashCd: 0,
+    awareness: 0,
+    locked: false,
+    heartT: 0,
     toast: '',
     toastT: 0,
     deadReason: '',
@@ -560,12 +705,15 @@
   };
 
   const body = { x: START.x, z: START.z, yaw: START.yaw, r: 0.45, moving: false };
-  const cartL = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: 0.26 };
-  const cartR = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: 0.26 };
+  const cartL = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: 0.26, pinned: false };
+  const cartR = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: 0.26, pinned: false };
   let camYaw = 0;
   let camPan = 0;
 
-  let batteries, exitState;
+  let listener, crawlers, leviathan, batteries, exitState;
+  let trail = [];           // 桶身走过的路径（聆听者沿这条路线跟来）
+  let trailTimer = 0;
+  let listenerCreakT = 0;
   const keys = new Set();
   // 鼠标：指向地面上的某个点 → 右车开过去并停下（不锁指针，光标一直可见）
   const mouse = { x: 0, y: 0, moved: false };
@@ -677,6 +825,9 @@
     G.lookBackCd = 0;
     G.flashT = 0;
     G.flashCd = 0;
+    G.awareness = 0;
+    G.locked = false;
+    G.heartT = 0;
     G.toast = '';
     G.toastT = 0;
     G.deadReason = '';
@@ -688,8 +839,19 @@
     cartL.x = body.x + fx * 2.3 - rx * 1.15; cartL.z = body.z + fz * 2.3 - rz * 1.15; cartL.yaw = body.yaw;
     cartR.x = body.x + fx * 2.3 + rx * 1.15; cartR.z = body.z + fz * 2.3 + rz * 1.15; cartR.yaw = body.yaw;
     cartL.vx = cartL.vz = cartR.vx = cartR.vz = 0;
+    cartL.pinned = false; cartR.pinned = false;
     camYaw = body.yaw;
     camPan = 0;
+
+    // 聆听者：从起点后方出发，沿桶身的足迹跟来（开局给 5 秒缓冲）
+    trail = [{ x: body.x, z: body.z }];
+    trailTimer = 0;
+    listener = { x: body.x, z: body.z + 1.4, r: 0.32, yaw: 0, ti: 0, fleeT: 0, startDelay: 5 };
+    listenerCreakT = 0;
+    // 墙角爬影：三只，各守一个角落 / 一块电池
+    crawlers = LAIRS.map((l) => ({ hx: l.x, hz: l.z, x: l.x, z: l.z, yaw: 0, state: 'sleep', clingCart: null, hideT: 0 }));
+    // 庞然巨物：从东北方向慢慢漂过来
+    leviathan = { x: LEVI_START.x, z: LEVI_START.z, dist: 99 };
 
     batteries = BATTERY_SPOTS.map((b) => ({ x: b.x, z: b.z, taken: false, phase: Math.random() * TAU }));
     exitState = { unlocked: false };
@@ -700,8 +862,9 @@
     exitView.sign.userData._thermal.color.setHex(0x101010);
     exitLight.intensity = 0;
 
+    // 光标初始放在左上角面板上（不算“指着地面”），免得开局右车自己往前跑
     mouse.moved = false;
-    mouse.x = W / 2; mouse.y = H / 2;
+    mouse.x = 40; mouse.y = 60;
     rightTarget.x = cartR.x; rightTarget.z = cartR.z; rightTarget.has = false;
     cartR.stuckT = 0;
   }
@@ -768,6 +931,7 @@
   //  游戏逻辑
   // ============================================================
   function moveCart(c, dt) {
+    if (c.pinned) return;   // 被墙角爬影钳住：动不了
     c.x += c.vx * dt;
     c.z += c.vz * dt;
     collide(c, c.r);
@@ -860,7 +1024,7 @@
       }
     }
     let rtvx = 0, rtvz = 0;
-    if (!G.lookBack && rightTarget.has) {
+    if (!G.lookBack && rightTarget.has && !cartR.pinned) {
       // 桶身在移动/转向，每帧把目标点重新夹进牵引扇形，保证右车不会跑去视野外
       const tp = leashPoint(rightTarget.x, rightTarget.z);
       rightTarget.x = tp.x; rightTarget.z = tp.z;
@@ -936,8 +1100,18 @@
       }
     }
     body.moving = moved > 0.0005;
-    clampLeash(cartL);
-    clampLeash(cartR);
+    // 被钳住的小车像锚：桶身最远只能离它 PIPE_MAX（雪橇被拽住，走不远）
+    for (const c of [cartL, cartR]) {
+      if (!c.pinned) continue;
+      const dxp = body.x - c.x, dzp = body.z - c.z;
+      const dp = Math.hypot(dxp, dzp) || 0.001;
+      if (dp > PIPE_MAX - 0.05) {
+        body.x = c.x + (dxp / dp) * (PIPE_MAX - 0.05);
+        body.z = c.z + (dzp / dp) * (PIPE_MAX - 0.05);
+      }
+    }
+    if (!cartL.pinned) clampLeash(cartL);
+    if (!cartR.pinned) clampLeash(cartR);
 
     // ---- 耗电 ----
     const dual = G.thermalOn && G.nightOn;
@@ -978,7 +1152,191 @@
     // ---- 出口 ----
     if (exitState.unlocked && dist(body.x, body.z, EXIT.x, EXIT.z) < 2.0) { win(); return; }
 
+    // ---- 怪物 ----
+    updateTrail(dt);
+    updateListener(dt);
+    if (G.mode !== 'playing') return;
+    updateCrawlers(dt);
+    if (G.mode !== 'playing') return;
+    updateLeviathan(dt);
+    if (G.mode !== 'playing') return;
+
     updateCamera(dt);
+  }
+
+  // ============================================================
+  //  怪物
+  // ============================================================
+
+  // 记录桶身走过的路径（聆听者沿这条路线跟来）
+  function updateTrail(dt) {
+    trailTimer -= dt;
+    if (trailTimer > 0) return;
+    trailTimer = 0.4;
+    const last = trail[trail.length - 1];
+    if (!last || Math.hypot(body.x - last.x, body.z - last.z) > 0.4) {
+      trail.push({ x: body.x, z: body.z });
+      if (trail.length > 60) {
+        trail.shift();
+        listener.ti = Math.max(0, listener.ti - 1);
+      }
+    }
+  }
+
+  // 强光是否照到某个点（夜视车正前方 FLASH_RANGE 米、±FLASH_CONE 的锥形内）
+  function flashHitsPoint(px, pz) {
+    const dx = px - cartR.x, dz = pz - cartR.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.0) return true;
+    if (d > FLASH_RANGE) return false;
+    const fx = -Math.sin(cartR.yaw), fz = -Math.cos(cartR.yaw);
+    return (dx * fx + dz * fz) / d > Math.cos(FLASH_CONE);
+  }
+
+  // 聆听者：沿足迹从背后跟来；移动时快、停下时慢；回头看到它就退走 7 秒
+  function updateListener(dt) {
+    const L = listener;
+    if (L.startDelay > 0) { L.startDelay -= dt; return; }
+    const dP = dist(L.x, L.z, body.x, body.z);
+
+    if (L.fleeT > 0) {
+      L.fleeT -= dt;
+      const dx = L.x - body.x, dz = L.z - body.z;
+      const d = Math.hypot(dx, dz) || 1;
+      L.x += (dx / d) * LISTENER_FLEE_SPEED * dt;
+      L.z += (dz / d) * LISTENER_FLEE_SPEED * dt;
+      collide(L, L.r);
+      L.yaw = Math.atan2(-dx, -dz);
+      if (L.fleeT <= 0) {
+        // 回到足迹上：找离它最近的一个路径点
+        let best = 0, bd = 1e9;
+        for (let i = 0; i < trail.length; i++) {
+          const dd = Math.hypot(trail[i].x - L.x, trail[i].z - L.z);
+          if (dd < bd) { bd = dd; best = i; }
+        }
+        L.ti = Math.min(best + 1, trail.length - 1);
+      }
+      return;
+    }
+
+    // 回头看：在身后 12m 内看到它 → 吓退
+    if (G.lookBack && dP < LISTENER_SCARE_DIST) {
+      L.fleeT = LISTENER_FLEE_T;
+      pushToast('它退走了');
+      beep(520, 0.25, 'sine', 0.04);
+      return;
+    }
+
+    // 沿足迹前进；走到足迹尽头后直接朝玩家
+    let tx = body.x, tz = body.z;
+    if (L.ti < trail.length - 1) {
+      const p = trail[Math.max(0, L.ti)];
+      tx = p.x; tz = p.z;
+    }
+    const dx = tx - L.x, dz = tz - L.z;
+    const d = Math.hypot(dx, dz) || 1;
+    if (d < 0.45 && L.ti < trail.length - 1) {
+      L.ti++;
+    } else {
+      const sp = body.moving ? LISTENER_FOLLOW : LISTENER_STILL;
+      L.x += (dx / d) * sp * dt;
+      L.z += (dz / d) * sp * dt;
+    }
+    collide(L, L.r);
+    L.yaw = Math.atan2(-dx, -dz);
+
+    // 声音提示：越近越急
+    listenerCreakT -= dt;
+    if (dP < 14 && listenerCreakT <= 0) {
+      listenerCreakT = 0.55 + dP * 0.09;
+      beep(90 + Math.max(0, 9 - dP) * 7, 0.12, 'sawtooth', 0.018 + Math.max(0, 10 - dP) * 0.004);
+    }
+
+    if (dP < LISTENER_KILL_DIST) die('被聆听者抓住了');
+  }
+
+  // 墙角爬影：缩在巢穴里；小车靠太近就扑上去钳住它（小车动不了，还像锚一样拽住桶身）；
+  // 本体直接贴到巢穴会被拖走；夜视车强光照到它 → 松口缩回角落 6 秒
+  function updateCrawlers(dt) {
+    for (const c of crawlers) {
+      if (c.state === 'hidden') {
+        c.hideT -= dt;
+        if (c.hideT <= 0) { c.state = 'sleep'; c.x = c.hx; c.z = c.hz; }
+        continue;
+      }
+      if (c.state === 'cling') {
+        const cart = c.clingCart;
+        if (!cart) { c.state = 'sleep'; c.x = c.hx; c.z = c.hz; continue; }
+        c.x = cart.x; c.z = cart.z;
+        c.yaw = Math.atan2(-(body.x - c.x), -(body.z - c.z));
+        if (G.flashT > 0.1 && flashHitsPoint(c.x, c.z)) {
+          cart.pinned = false;
+          c.clingCart = null;
+          c.state = 'hidden'; c.hideT = CRAWLER_HIDE_T;
+          c.x = c.hx; c.z = c.hz;
+          pushToast('强光逼它松开了' + (cart === cartL ? '左车' : '右车'));
+          beep(1400, 0.15, 'square', 0.03);
+        }
+        continue;
+      }
+      // sleep：本体贴到巢穴 → 拖走
+      if (dist(c.x, c.z, body.x, body.z) < CRAWLER_BODY_KILL) { die('被墙角爬影拖进角落'); return; }
+      // 哪辆小车靠近就钳哪辆
+      for (const cart of [cartL, cartR]) {
+        if (cart.pinned) continue;
+        if (dist(c.x, c.z, cart.x, cart.z) < CRAWLER_TRIGGER) {
+          cart.pinned = true;
+          cart.vx = 0; cart.vz = 0;
+          c.state = 'cling';
+          c.clingCart = cart;
+          c.x = cart.x; c.z = cart.z;
+          pushToast((cart === cartL ? '左车' : '右车') + '被墙角爬影钳住了！用夜视车强光照它');
+          beep(140, 0.4, 'sawtooth', 0.06);
+          break;
+        }
+      }
+      // 提前用强光照角落 → 它缩回去
+      if (c.state === 'sleep' && G.flashT > 0.1 && flashHitsPoint(c.x, c.z)) {
+        c.state = 'hidden'; c.hideT = CRAWLER_HIDE_T;
+        pushToast('强光把它逼回了角落');
+        beep(1400, 0.15, 'square', 0.03);
+      }
+    }
+  }
+
+  // 庞然巨物：看不见，靠电量感应 —— 双开传感器 / 强光会让它兴奋；
+  // 只开一个传感器它几乎不动；全关 + 不动它很快失去兴趣
+  function updateLeviathan(dt) {
+    const dual = G.thermalOn && G.nightOn;
+    let aw = G.awareness;
+    if (dual) aw += 22 * dt;
+    if (G.flashT > 0) aw += 26 * dt;
+    if (!dual && G.flashT <= 0) {
+      if (G.thermalOn || G.nightOn || body.moving) aw -= 5 * dt;
+      else aw -= 25 * dt;
+    }
+    G.awareness = clamp(aw, 0, 100);
+    if (G.awareness >= 100) G.locked = true;
+    if (G.locked && G.awareness <= 60) G.locked = false;
+
+    const L = leviathan;
+    const sp = G.locked ? 1.7 : 0.1 + (G.awareness / 100) * 0.55;
+    const dx = body.x - L.x, dz = body.z - L.z;
+    const d = Math.hypot(dx, dz) || 1;
+    L.x += (dx / d) * sp * dt;
+    L.z += (dz / d) * sp * dt;
+    L.dist = d;
+
+    if (d < 10) {
+      G.heartT -= dt;
+      if (G.heartT <= 0) {
+        G.heartT = 1.2 - (1 - d / 10) * 0.7;
+        beep(52, 0.16, 'sine', 0.03 + (1 - d / 10) * 0.04);
+      }
+    } else {
+      G.heartT = 0;
+    }
+    if (d < LEVI_KILL_DIST) die('被庞然巨物吞没');
   }
 
   // ============================================================
@@ -1015,6 +1373,8 @@
     flashSpot.position.set(cartR.x, 0.42, cartR.z);
     flashSpot.target.position.set(cartR.x - Math.sin(cartR.yaw) * 9, 0.2, cartR.z - Math.cos(cartR.yaw) * 9);
     flashSpot.intensity = 0.9 + (G.nightOn ? 1.0 : 0) + flashFrac * 7.5;
+    rearLight.position.set(body.x, 2.3, body.z);
+    rearLight.intensity = G.lookBack ? 2.4 : 0;
 
     // 电池
     batteries.forEach((b, i) => {
@@ -1036,6 +1396,32 @@
       targetMarker.scale.setScalar(0.9 + 0.18 * pulse);
       targetMarker.material.opacity = 0.45 + 0.4 * pulse;
     }
+
+    // 聆听者
+    listenerView.group.position.set(listener.x, 0, listener.z);
+    listenerView.group.rotation.y = listener.yaw;
+    const sway = Math.sin(t * 3.2) * 0.12;
+    listenerView.armL.rotation.x = sway;
+    listenerView.armR.rotation.x = -sway;
+
+    // 墙角爬影：睡觉 / 躲藏时在巢穴；钳住时趴在小车上
+    crawlers.forEach((c, i) => {
+      const v = crawlerViews[i];
+      const hidden = c.state === 'hidden';
+      const cling = c.state === 'cling';
+      v.group.visible = !hidden;
+      v.group.position.set(c.x, cling ? 0.14 : 0, c.z);
+      v.group.rotation.y = c.yaw;
+      for (let k = 0; k < v.legs.length; k++) {
+        const leg = v.legs[k];
+        leg.rotation.x = (k % 4 - 1.5) * 0.32 + (cling ? Math.sin(t * 16 + k * 1.7) * 0.25 : Math.sin(t * 1.6 + k) * 0.05);
+      }
+    });
+
+    // 庞然巨物（只在传感器通道里显形）
+    levView.group.position.set(leviathan.x, 0, leviathan.z);
+    levNightMat.uniforms.uTime.value = t;
+    for (const m of levView.meshes) m.rotation.y = t * 0.12;
 
     // 出口
     exitView.signMat.opacity = exitState.unlocked ? 1 : 0.45;
@@ -1064,18 +1450,24 @@
 
     // 热成像通道
     for (const m of thermalList) m.material = m.userData._thermal;
+    levView.group.visible = true;
+    for (const m of levView.meshes) m.material = levThermalMat;
     renderer.setRenderTarget(rtThermal);
     renderer.render(scene, thermalCam);
     for (const m of thermalList) m.material = m.userData._normal;
 
     // 夜视通道
+    for (const m of levView.meshes) m.material = levNightMat;
     renderer.setRenderTarget(rtNight);
     renderer.render(scene, nightCam);
+    levView.group.visible = false;
 
     // 面板合成
     renderer.setRenderTarget(null);
     u.uThermalOn.value = G.thermalOn ? 1 : 0;
     u.uNightOn.value = G.nightOn ? 1 : 0;
+    u.uThermalBlocked.value = cartL.pinned ? 1 : 0;
+    u.uNightBlocked.value = cartR.pinned ? 1 : 0;
     u.uTime.value = clock();
     u.uFlash.value = G.flashT > 0 ? clamp(G.flashT / FLASH_TIME, 0, 1) : 0;
     renderer.autoClear = false;
@@ -1177,6 +1569,25 @@
     hctx.fillStyle = flashReady ? 'rgba(141,255,190,0.75)' : 'rgba(140,150,165,0.6)';
     hctx.fillText('左键 强光', rrct.x + 10, hy + 16);
 
+    // ---- 顶部中间：庞然巨物的电量感应 ----
+    if (G.awareness > 2 || G.locked) {
+      const aw = G.awareness / 100;
+      const bw2 = 260, bx2 = W / 2 - bw2 / 2, by2 = 22;
+      rr(hctx, bx2, by2, bw2, 8, 4);
+      hctx.fillStyle = 'rgba(255,255,255,0.08)';
+      hctx.fill();
+      if (aw > 0.01) {
+        rr(hctx, bx2, by2, Math.max(4, bw2 * aw), 8, 4);
+        hctx.fillStyle = G.locked ? '#ff3d3d' : '#ff7a4d';
+        hctx.fill();
+      }
+      hctx.font = '11px Consolas, "Microsoft YaHei", monospace';
+      hctx.textAlign = 'center';
+      hctx.fillStyle = G.locked ? '#ff6a6a' : '#ffb072';
+      hctx.fillText(G.locked ? '它锁定了你' : '电量感应', W / 2, by2 + 26);
+      hctx.textAlign = 'left';
+    }
+
     // ---- 准星 ----
     const cx = W / 2, cy = H / 2;
     hctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -1202,6 +1613,22 @@
       hctx.fillStyle = 'rgba(255,80,80,' + a + ')';
       hctx.fillText('电量不足', W / 2, 112);
     }
+    if (G.thermalOn && G.nightOn) {
+      const a = 0.55 + 0.45 * Math.sin(t * 8);
+      hctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+      hctx.fillStyle = 'rgba(255,90,70,' + a + ')';
+      hctx.fillText('双开传感器 —— 它在感应你的电量', W / 2, H - 118);
+    }
+    // 背后的脚步声（聆听者靠近时给个文字提示）
+    if (listener.startDelay <= 0 && listener.fleeT <= 0) {
+      const dl = dist(listener.x, listener.z, body.x, body.z);
+      if (dl < 9) {
+        const a = 0.45 + 0.4 * Math.sin(t * 5);
+        hctx.font = 'bold 13px "Microsoft YaHei", sans-serif';
+        hctx.fillStyle = 'rgba(255,150,110,' + a + ')';
+        hctx.fillText('背后有脚步声 —— 按住空格回头看', W / 2, H - 94);
+      }
+    }
     if (G.lookBack) {
       hctx.font = 'bold 13px Consolas, "Microsoft YaHei", monospace';
       hctx.fillStyle = '#ff5b5b';
@@ -1224,10 +1651,17 @@
     hctx.fillText('W 左车前进 · A/D 往左/右拉 · S 倒车 · 鼠标指地面 右车 · Q 热成像 · E 夜视 · 左键 强光 · 空格 回头 · Esc 暂停', W / 2, H - 22);
     hctx.textAlign = 'left';
 
-    // 低电 红色暗角
+    // 低电 / 庞然巨物逼近 红色暗角
     let red = 0;
-    if (G.mode === 'playing' && G.power < 22) {
-      red = (1 - G.power / 22) * (0.25 + 0.12 * Math.sin(t * 5));
+    if (G.mode === 'playing') {
+      if (G.power < 22) red = (1 - G.power / 22) * (0.25 + 0.12 * Math.sin(t * 5));
+      const near = clamp(1 - leviathan.dist / 12, 0, 1);
+      red = Math.max(red, near * (0.3 + 0.1 * Math.sin(t * 3)));
+      if (G.locked) red = Math.max(red, 0.25 + 0.1 * Math.sin(t * 9));
+      if (listener && listener.startDelay <= 0 && listener.fleeT <= 0) {
+        const dl = dist(listener.x, listener.z, body.x, body.z);
+        if (dl < 6) red = Math.max(red, (1 - dl / 6) * (0.3 + 0.15 * Math.sin(t * 7)));
+      }
     }
     if (red > 0.01) {
       const g = hctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.72);
@@ -1239,15 +1673,16 @@
   }
 
   function drawPanelsHUD() {
+    const blink = 0.55 + 0.45 * Math.sin(clock() * 8);
     const defs = [
-      { r: ui.left, on: G.thermalOn, accent: '#ff9a4d', label: 'THERMAL · 左车 [Q]' },
-      { r: ui.right, on: G.nightOn, accent: '#4dff9a', label: 'NIGHT · 右车 [E]' }
+      { r: ui.left, on: G.thermalOn, accent: '#ff9a4d', label: 'THERMAL · 左车 [Q]', pinned: cartL.pinned },
+      { r: ui.right, on: G.nightOn, accent: '#4dff9a', label: 'NIGHT · 右车 [E]', pinned: cartR.pinned }
     ];
     for (const d of defs) {
       const r = d.r;
       rr(hctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 12);
-      hctx.strokeStyle = d.on ? d.accent : 'rgba(110,120,140,0.35)';
-      hctx.lineWidth = 2;
+      hctx.strokeStyle = d.pinned ? 'rgba(255,75,75,' + blink + ')' : d.on ? d.accent : 'rgba(110,120,140,0.35)';
+      hctx.lineWidth = d.pinned ? 3 : 2;
       hctx.stroke();
       hctx.save();
       hctx.textBaseline = 'top';
@@ -1258,7 +1693,12 @@
       hctx.textAlign = 'left';
       hctx.fillText(d.label, r.x + 12, r.y + 12);
       hctx.textAlign = 'right';
-      hctx.fillText(d.on ? 'ON' : 'OFF', r.x + r.w - 12, r.y + 12);
+      if (d.pinned) {
+        hctx.fillStyle = 'rgba(255,90,90,' + blink + ')';
+        hctx.fillText('被钳住！', r.x + r.w - 12, r.y + 12);
+      } else {
+        hctx.fillText(d.on ? 'ON' : 'OFF', r.x + r.w - 12, r.y + 12);
+      }
       hctx.restore();
     }
   }
@@ -1294,7 +1734,7 @@
       ovText.innerHTML = '你是一台桶形机器人，两辆小车像拉雪橇的狗一样拴在桶身正前方：左边的小车装<b>热成像</b>，右边的小车装<b>夜视仪</b>，背后还有一台摄像头。<br>两辆车永远只在桶身正前方约 ±30° 的扇形里跑（不会跑出视野，也不会把镜头拽着转圈）。<b>W</b> 左车前进、<b>A / D</b> 左车往左 / 右拉，<b>鼠标指向地面</b> 右车就开过去，<b>S</b> 倒车；桶身被两车的中点拖着走，并朝它们的方向转。想看身后按住空格<b>回头看</b>。';
       ovKeys.style.display = '';
       ovGoal.style.display = '';
-      ovTips.textContent = '左车的热成像朝它的行进方向看，右车的夜视朝它的行进方向看 —— 想让传感器看哪边，就把车往哪边拉。Esc 暂停。';
+      ovTips.textContent = '三只怪物：聆听者沿你的足迹从背后跟来（回头看到它就退走）；墙角爬影会钳住靠太近的小车（夜视车强光能逼退它，被钳住的画面会变雪花）；庞然巨物靠电量感应（别同时开两个传感器，全关并停下它就会失去兴趣）。';
       startBtn.textContent = '进入仓库';
     } else if (kind === 'paused') {
       ovEyebrow.textContent = 'PAUSED';
@@ -1385,6 +1825,10 @@
     G, body, cartL, cartR, keys, mouse, rightTarget, startGame, reset, tryFlash, step,
     pauseGame, resumeGame,
     get camPan() { return camPan; },
+    get listener() { return listener; },
+    get crawlers() { return crawlers; },
+    get leviathan() { return leviathan; },
+    get trail() { return trail; },
     get batteries() { return batteries; },
     get exitState() { return exitState; },
     get ui() { return ui; },
