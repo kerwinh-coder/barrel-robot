@@ -59,9 +59,11 @@
       fzBody += tz;
       torque += rz * tx - rx * tz;
 
-      const cmd = normalize(commands[i].x || 0, commands[i].z || 0);
-      const motorX = cmd.x * CONFIG.cartMaxForce;
-      const motorZ = cmd.z * CONFIG.cartMaxForce;
+      const rawX = commands[i].x || 0, rawZ = commands[i].z || 0;
+      const commandStrength = clamp(length(rawX, rawZ), 0, 1);
+      const cmd = normalize(rawX, rawZ);
+      const motorX = cmd.x * CONFIG.cartMaxForce * commandStrength;
+      const motorZ = cmd.z * CONFIG.cartMaxForce * commandStrength;
       const cartFx = motorX - tx - CONFIG.cartDamping * c.vx;
       const cartFz = motorZ - tz - CONFIG.cartDamping * c.vz;
       c.vx += cartFx / CONFIG.cartMass * dt;
