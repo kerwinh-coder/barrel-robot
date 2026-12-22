@@ -771,24 +771,18 @@
     c.x += c.vx * dt;
     c.z += c.vz * dt;
     collide(c, c.r);
-    const sp = Math.hypot(c.vx, c.vz);
-    if (sp > 0.2) c.yaw = angleLerp(c.yaw, Math.atan2(-c.vx, -c.vz), 1 - Math.exp(-dt * 6));
+    const heading = BarrelRobotMovement.headingFromVelocity(c.vx, c.vz);
+    if (heading !== null) c.yaw = angleLerp(c.yaw, heading, 1 - Math.exp(-dt * 6));
   }
 
   // 牵引扇形：把任意点限制在桶身正前方 —— 距离 [LEASH_MIN, PIPE_MAX]，偏角 ±CONE
   // 两辆小车永远只能在这个扇形里，所以不会跑到身后/视野外，也不会把镜头拽着转一圈
   function leashPoint(px, pz) {
-    const Fx = -Math.sin(body.yaw), Fz = -Math.cos(body.yaw);
-    const Rx = Math.cos(body.yaw), Rz = -Math.sin(body.yaw);
-    const dx = px - body.x, dz = pz - body.z;
-    let f = dx * Fx + dz * Fz;
-    let l = dx * Rx + dz * Rz;
-    let d = Math.hypot(f, l);
-    if (d < 0.001) { f = 1; l = 0; d = 1; }
-    const ang = clamp(Math.atan2(l, f), -CONE, CONE);
-    const rad = clamp(d, LEASH_MIN, PIPE_MAX);
-    const nf = Math.cos(ang) * rad, nl = Math.sin(ang) * rad;
-    return { x: body.x + Fx * nf + Rx * nl, z: body.z + Fz * nf + Rz * nl };
+    return BarrelRobotMovement.clampPointToLeash(px, pz, body, {
+      minDistance: LEASH_MIN,
+      maxDistance: PIPE_MAX,
+      halfAngle: CONE
+    });
   }
 
   function clampLeash(c) {
