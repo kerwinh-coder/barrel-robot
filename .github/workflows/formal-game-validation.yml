@@ -1,0 +1,55 @@
+name: Deploy main game to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: barrel-robot-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate game JavaScript
+        run: node --check game.js
+
+      - name: Prepare site
+        run: |
+          set -eux
+          mkdir -p site
+          cp index.html game.js README.md site/
+          cp -R vendor site/vendor
+          touch site/.nojekyll
+          test -s site/index.html
+          test -s site/game.js
+          test -s site/vendor/three.min.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
