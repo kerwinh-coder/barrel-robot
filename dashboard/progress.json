@@ -2,10 +2,10 @@
   "schema_version": 1,
   "updated_at": "2026-12-22",
   "current": {
-    "title": "建立可核验的研发控制台",
-    "detail": "正在把仓库提交、Draft PR、GitHub Actions 和人工维护的阶段记录整合到独立看板。"
+    "title": "GitHub Pages 首次部署验证",
+    "detail": "仓库 Pages 已由用户启用；正在重新运行部署工作流，验证控制台公网可访问性与原游戏入口兼容性。"
   },
-  "next": "部署并验证 Pages；随后恢复并确认 v7 游戏行为基线，再单独修复牵引实验模型的位置积分问题。",
+  "next": "部署验证通过后，恢复并确认 v7 游戏行为基线；随后单独修复牵引实验模型的位置积分问题。",
   "phases": [
     {
       "title": "项目边界与重构路线",
@@ -15,15 +15,15 @@
     },
     {
       "title": "纯数学模块与自动化测试",
-      "detail": "拆出 movement-math / physics-model，加入 Node 测试和 GitHub Actions；当前 CI 最近一次通过。",
+      "detail": "拆出 movement-math / physics-model，加入 Node 测试和 GitHub Actions；最近一次测试已通过。",
       "status": "done",
       "label": "自动化通过"
     },
     {
       "title": "研发进度控制台",
-      "detail": "读取提交、PR、Actions，并记录当前任务与下一步；Pages 发布正在接入。",
+      "detail": "独立页面、实时读取提交 / PR / Actions、阶段进度记录和自动刷新均已接入；正在验证首次 Pages 发布。",
       "status": "active",
-      "label": "进行中"
+      "label": "部署验证中"
     },
     {
       "title": "恢复并确认 v7 行为基线",
