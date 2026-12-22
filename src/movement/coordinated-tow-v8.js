@@ -14,8 +14,8 @@ function step(s,input,dt){
  const left=input&&input.left||{},mouse=input&&input.mouse;
  // S is deliberately not a reverse gear. Only the forward component of WASD
  // is accepted; A/D remain steering inputs.
- const leftX=Number(left.x)||0,leftZ=Math.min(0,Number(left.z)||0);
- const leftWorld={x:leftX*right.x+leftZ*forward.x,z:leftX*right.z+leftZ*forward.z};
+ const leftX=Number(left.x)||0,leftForward=Math.max(0,-(Number(left.z)||0));
+ const leftWorld={x:leftX*right.x+leftForward*forward.x,z:leftX*right.z+leftForward*forward.z};
  let cmds=[{x:leftWorld.x*CFG.cartSpeed,z:leftWorld.z*CFG.cartSpeed}, {x:0,z:0}];
  if(mouse&&Number.isFinite(mouse.x)&&Number.isFinite(mouse.z)){
   const dx=mouse.x-s.carts[1].x,dz=mouse.z-s.carts[1].z,d=len(dx,dz);
